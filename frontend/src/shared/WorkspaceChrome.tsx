@@ -39,10 +39,16 @@ export function WorkspaceLocation({
 }) {
   return (
     <nav className="workspace-location" aria-label="当前位置">
-      {group && group !== page && <span>{group}</span>}
-      <strong aria-current="page" title={page}>
-        {page}
-      </strong>
+      <ol>
+        {group && group !== page && (
+          <li className="workspace-location-group" title={group}>
+            {group}
+          </li>
+        )}
+        <li aria-current="page" title={page}>
+          {page}
+        </li>
+      </ol>
     </nav>
   );
 }
@@ -110,6 +116,7 @@ export function WorkspaceSearch({
         ref={select}
         className="nav-search"
         aria-label={label}
+        aria-keyshortcuts="Control+K Meta+K"
         showSearch={{ optionFilterProp: "label" }}
         placeholder="查找经营功能"
         value={null}

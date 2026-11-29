@@ -3,6 +3,8 @@
   min-height: 100vh;
   --canvas: var(--workspace-canvas);
   --workspace-inset: clamp(20px, 2vw, 32px);
+  --workspace-section-gap: 16px;
+  --workspace-section-padding: 16px;
 }
 .admin-app .sidebar {
   border: 0;
@@ -12,10 +14,10 @@
   scrollbar-color: var(--line) transparent;
 }
 .admin-app .sidebar .brand {
-  padding: 20px 18px;
+  padding: 14px 18px;
   color: var(--ink);
   border-bottom: 1px solid var(--line);
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 .admin-app .sidebar .brand-sub {
   color: var(--muted);
@@ -91,7 +93,7 @@
   gap: 16px;
 }
 .admin-app .workspace {
-  padding: 22px var(--workspace-inset);
+  padding: 18px var(--workspace-inset) 28px;
   width: 100%;
   max-width: 1920px;
   margin-inline: auto;
@@ -186,26 +188,36 @@
   font-weight: 650;
 }
 .workspace-location {
-  display: flex;
   flex: 1 1 auto;
-  align-items: center;
-  gap: 10px;
   min-width: 0;
-  white-space: nowrap;
   font-size: 13px;
 }
-.workspace-location span {
-  color: var(--muted);
+.workspace-location ol {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  list-style: none;
 }
-.workspace-location span::after {
-  content: "/";
-  padding-left: 10px;
-  color: var(--muted);
-}
-.workspace-location strong {
-  font-weight: 550;
-  text-overflow: ellipsis;
+.workspace-location li {
+  white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
+}
+.workspace-location-group {
+  color: var(--muted);
+  flex-shrink: 1;
+}
+.workspace-location-group::after {
+  content: "/";
+  margin-inline-start: 8px;
+}
+.workspace-location [aria-current="page"] {
+  font-weight: 550;
+  flex-shrink: 0;
+  max-width: 100%;
 }
 .admin-app .nav-search {
   width: 230px;
@@ -245,7 +257,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 14px;
+  margin-bottom: 10px;
   font-size: 12px;
   color: var(--muted);
 }
@@ -411,9 +423,6 @@
   margin-top: 12px;
 }
 @media (max-width: 1200px) {
-  .workspace-location span {
-    display: none;
-  }
   .admin-app .nav-search {
     width: clamp(138px, 18vw, 210px);
   }
@@ -1202,6 +1211,10 @@
   padding: 10px 12px;
 }
 .business-table-context {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
   min-width: 0;
   margin-inline-end: auto;
 }
@@ -1372,7 +1385,8 @@
 }
 
 .admin-app .query-form .ant-input-affix-wrapper {
-  width: clamp(155px, 15vw, 238px);
+  width: clamp(176px, 21vw, 320px);
+  max-width: 100%;
 }
 .business-table-selection {
   margin-inline-end: auto;

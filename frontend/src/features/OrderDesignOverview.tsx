@@ -22,8 +22,7 @@ export function OrderPageComposition({
   rows,
   preset,
   applyPreset,
-  showCoverage,
-}: QueryChoice & { rows: Order[]; showCoverage?: boolean }) {
+}: QueryChoice & { rows: Order[] }) {
   const countByStatus = new Map<string, number>();
   for (const row of rows) {
     countByStatus.set(row.status, (countByStatus.get(row.status) ?? 0) + 1);
@@ -40,7 +39,7 @@ export function OrderPageComposition({
         <h2>本页订单</h2>
         <strong>{rows.length.toLocaleString("zh-CN")}</strong>
         <span>条</span>
-        {showCoverage && rows.length > 0 && (
+        {rows.length > 0 && (
           <p>涉及 {new Set(rows.map((row) => row.storeId)).size} 家店铺</p>
         )}
       </div>

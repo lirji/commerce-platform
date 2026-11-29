@@ -529,6 +529,10 @@ export function App() {
           : "shop");
   const store = locationState.store;
   const presentation = admin ? workspaceKind(page) : undefined;
+  const activeGroup = groups.find((group) =>
+    group.children.some(([key]) => key === page),
+  );
+  const activeMenuPage = activeGroup?.children.find(([key]) => key === page);
   const categoryWorkspace = platform && page === PLATFORM_CATEGORIES_PAGE;
   const auditWorkspace = platform && page === PLATFORM_AUDIT_PAGE;
   const platformContext = categoryWorkspace
@@ -709,10 +713,8 @@ export function App() {
                 platform
                   ? "平台工具"
                   : operator
-                    ? "商品与门店"
-                    : groups.find((g) =>
-                        g.children.some(([key]) => key === page),
-                      )?.label
+                    ? "门店经营"
+                    : activeGroup?.label
               }
               page={
                 platform
@@ -721,10 +723,11 @@ export function App() {
                     : auditWorkspace
                       ? "操作日志"
                       : "运行健康"
-                  : page === "dashboard"
-                    ? "经营总览"
-                    : (adminPages.find(([key]) => key === page)?.[1] ??
-                      "商品经营")
+                  : operator && page === "skus"
+                    ? "授权商品经营"
+                    : page === "dashboard"
+                      ? "经营总览"
+                      : (activeMenuPage?.[1] ?? "工作区")
               }
             />
           )}

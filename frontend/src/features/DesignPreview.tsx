@@ -44,7 +44,7 @@ export function DesignPreviewBar({
         value={comparison}
         onChange={select}
       />
-      <span className="pilot-design-purpose">
+      <span className="design-preview-purpose">
         {designs[comparison].purpose}
       </span>
       {extra}

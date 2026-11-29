@@ -1,4 +1,6 @@
 import { DateTimeField } from "../shared/DateTimeField";
+import { WorkspaceSectionNav } from "../shared/WorkspaceSectionNav";
+import { useId, useState } from "react";
 import {
   Alert,
   Button,
@@ -20,6 +22,12 @@ const BenefitKind = {
   ENTITLEMENT: "grant",
   COUPON: "coupon",
 } as const;
+const campaignSections = [
+  { key: "identity", label: "基础信息" },
+  { key: "eligibility", label: "资格与固定资产" },
+  { key: "budget", label: "优惠与预算" },
+  { key: "pricing", label: "权益与商品价格配置" },
+] as const;
 
 export type DraftFields = {
   campaignId: string;
@@ -174,6 +182,12 @@ export function CampaignDraftForm({
   onChange: () => void;
   onFinish: (value: DraftFields) => void;
 }) {
+  const sectionPrefix = useId();
+  const sections = campaignSections.map(({ key, label }) => ({
+    id: `${sectionPrefix}-${key}`,
+    label,
+  }));
+  const [activeSection, setActiveSection] = useState(sections[0].id);
   const fixed = Form.useWatch("useFixedRule", form),
     advanced = Form.useWatch("advanced", form),
     kind = Form.useWatch("benefitKind", form),
@@ -187,6 +201,12 @@ export function CampaignDraftForm({
       scrollToFirstError={{ focus: true }}
       layout="vertical"
       disabled={disabled}
+      onFocusCapture={(event) => {
+        const heading = (event.target as HTMLElement)
+          .closest(".design-campaign-section")
+          ?.getAttribute("aria-labelledby");
+        if (heading) setActiveSection(heading);
+      }}
       onValuesChange={onChange}
       onFinish={onFinish}
       initialValues={{
@@ -210,8 +230,19 @@ export function CampaignDraftForm({
         title="保存草稿后按实际审批状态继续提交、审批和发布"
         description="门店、固定规则、人群、权益和SKU填写真实编号；服务端检查归属、有效期与已发布状态。日期按北京时间填写。"
       />
-      <section className="design-campaign-section" aria-label="基础信息">
-        <h3>基础信息</h3>
+      <WorkspaceSectionNav
+        label="活动配置分区"
+        sections={sections}
+        current={activeSection}
+        onSelect={setActiveSection}
+      />
+      <section
+        className="design-campaign-section"
+        aria-labelledby={sections[0].id}
+      >
+        <h3 id={sections[0].id} tabIndex={-1}>
+          {sections[0].label}
+        </h3>
         <div className="node-grid">
           <Form.Item name="campaignId" label="活动编号" rules={campaignIdRules}>
             <Input maxLength={64} />
@@ -291,8 +322,13 @@ export function CampaignDraftForm({
           </Form.Item>
         </div>
       </section>
-      <section className="design-campaign-section" aria-label="资格与固定资产">
-        <h3>资格与固定资产</h3>
+      <section
+        className="design-campaign-section"
+        aria-labelledby={sections[1].id}
+      >
+        <h3 id={sections[1].id} tabIndex={-1}>
+          {sections[1].label}
+        </h3>
         <Form.Item name="useFixedRule" valuePropName="checked">
           <Checkbox>仅使用固定已发布规则</Checkbox>
         </Form.Item>
@@ -344,8 +380,13 @@ export function CampaignDraftForm({
           </Form.Item>
         </div>
       </section>
-      <section className="design-campaign-section" aria-label="优惠与预算">
-        <h3>优惠与预算</h3>
+      <section
+        className="design-campaign-section"
+        aria-labelledby={sections[2].id}
+      >
+        <h3 id={sections[2].id} tabIndex={-1}>
+          {sections[2].label}
+        </h3>
         <div className="node-grid">
           <Form.Item
             name="percentageBps"
@@ -380,9 +421,11 @@ export function CampaignDraftForm({
       </section>
       <section
         className="design-campaign-section"
-        aria-label="权益与商品价格配置"
+        aria-labelledby={sections[3].id}
       >
-        <h3>权益与商品价格配置</h3>
+        <h3 id={sections[3].id} tabIndex={-1}>
+          {sections[3].label}
+        </h3>
         <Form.Item name="benefitKind" label="关联权益类型">
           <Select
             options={[

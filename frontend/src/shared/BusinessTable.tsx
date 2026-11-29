@@ -336,13 +336,18 @@ function ManagedTable<Row extends object>({
   return (
     <div className="business-table" aria-busy={loadingRows}>
       <div className="business-table-tools" role="group" aria-label="表格工具">
-        {toolbarActions && (
-          <div className="business-table-context">{toolbarActions}</div>
-        )}
-        {!!props.rowSelection?.selectedRowKeys?.length && (
-          <Typography.Text className="business-table-selection" role="status">
-            已选 {props.rowSelection.selectedRowKeys.length} {selectedUnit}
-          </Typography.Text>
+        {(toolbarActions || !!props.rowSelection?.selectedRowKeys?.length) && (
+          <div className="business-table-context">
+            {!!props.rowSelection?.selectedRowKeys?.length && (
+              <Typography.Text
+                className="business-table-selection"
+                role="status"
+              >
+                已选 {props.rowSelection.selectedRowKeys.length} {selectedUnit}
+              </Typography.Text>
+            )}
+            {toolbarActions}
+          </div>
         )}
         {onRefresh && (
           <Tooltip title="刷新列表">

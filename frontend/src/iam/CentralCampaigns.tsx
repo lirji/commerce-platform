@@ -31,7 +31,7 @@ import {
   type request,
 } from "../shared/api";
 import { useRouteState, useCursorState } from "../shared/routeState";
-import { ErrorNotice, PageHead, money } from "../shared/ui";
+import { ErrorNotice, PageHead, RecordModal, money } from "../shared/ui";
 import { HTTP, type Context } from "./api";
 import {
   CampaignDraftForm,
@@ -390,11 +390,11 @@ function Create({
           {command.frozen ? "恢复原创建意图" : "创建活动草稿"}
         </Button>
       )}
-      <Modal
-        centered
-        width={640}
+      <RecordModal
+        width={760}
         className="campaign-modal"
         title="创建活动草稿"
+        expandable={false}
         open={open}
         onCancel={() => void close()}
         closable={!command.busy}
@@ -456,7 +456,7 @@ function Create({
             }}
           />
         </div>
-      </Modal>
+      </RecordModal>
     </Space>
   );
 }

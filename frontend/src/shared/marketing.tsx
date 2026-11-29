@@ -1,6 +1,6 @@
 import { Button, Form, Input, Select, Space } from "antd";
 import { useId, useState } from "react";
-import { useWorkspacePilot, WorkspaceSectionNav } from "./WorkspacePreview";
+import { WorkspaceSectionNav } from "./WorkspaceSectionNav";
 import type { Campaign, Rule } from "./contracts";
 import { encode, useCommand } from "./api";
 import {
@@ -292,7 +292,6 @@ export function CampaignEditor({
   const sectionPrefix = useId();
   const headingId = (key: (typeof campaignSections)[number]["key"]) =>
     `${sectionPrefix}-${key}`;
-  const pilot = useWorkspacePilot();
   const [activeSection, setActiveSection] = useState(headingId("identity"));
   const command = useCommand();
   const [form] = Form.useForm();
@@ -434,12 +433,8 @@ export function CampaignEditor({
         {label}
       </Button>
       <RecordModal
-        width={pilot ? 960 : 880}
-        className={
-          pilot
-            ? "design-campaign-editor experience-pilot"
-            : "design-campaign-editor"
-        }
+        width={900}
+        className="design-campaign-editor workspace-experience"
         title={label}
         open={open}
         onCancel={closing.requestClose}
@@ -469,48 +464,25 @@ export function CampaignEditor({
               : "草稿保存后可继续审批发布。"}
           </p>
         </div>
-        {pilot ? (
-          <WorkspaceSectionNav
-            label="活动配置分区"
-            sections={campaignSections.map(({ key, label }) => ({
-              id: headingId(key),
-              label,
-            }))}
-            current={activeSection}
-            onSelect={setActiveSection}
-          />
-        ) : (
-          <nav className="design-campaign-sections" aria-label="活动配置分区">
-            {campaignSections.map(({ key, label }) => (
-              <Button
-                key={key}
-                type="text"
-                aria-controls={headingId(key)}
-                onClick={() => {
-                  const heading = document.getElementById(headingId(key));
-                  heading?.focus({ preventScroll: true });
-                  heading?.scrollIntoView({ block: "start" });
-                }}
-              >
-                {label}
-              </Button>
-            ))}
-          </nav>
-        )}
+        <WorkspaceSectionNav
+          label="活动配置分区"
+          sections={campaignSections.map(({ key, label }) => ({
+            id: headingId(key),
+            label,
+          }))}
+          current={activeSection}
+          onSelect={setActiveSection}
+        />
         <ErrorNotice error={command.error} />
         <Form
           form={form}
           layout="vertical"
-          onFocusCapture={
-            pilot
-              ? (event) => {
-                  const heading = (event.target as HTMLElement)
-                    .closest(".design-campaign-section")
-                    ?.getAttribute("aria-labelledby");
-                  if (heading) setActiveSection(heading);
-                }
-              : undefined
-          }
+          onFocusCapture={(event) => {
+            const heading = (event.target as HTMLElement)
+              .closest(".design-campaign-section")
+              ?.getAttribute("aria-labelledby");
+            if (heading) setActiveSection(heading);
+          }}
           scrollToFirstError={{ focus: true }}
           initialValues={{
             version: 1,

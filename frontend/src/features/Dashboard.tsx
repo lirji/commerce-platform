@@ -24,7 +24,7 @@ import {
   type TrendMetric,
 } from "./DailyTrend";
 import { encode, useResource } from "../shared/api";
-import { ErrorNotice, PageHead, money, time } from "../shared/ui";
+import { ErrorNotice, PageHead, money } from "../shared/ui";
 import { Icon, type IconName } from "../shared/Icon";
 
 function projectionTimestamp(value: string) {
@@ -229,15 +229,13 @@ export function Dashboard({
           <summary>查看七日对比</summary>
           {comparison}
         </details>
-      ) : !preview.comparison ? (
-        comparison
       ) : null}
       <DailyTrend
         daily={visibleDays}
         metric={metric}
-        startAtLastActivity={preview.comparison === "analytics"}
+        startAtLastActivity={design === "analytics"}
       />
-      {preview.comparison === "analytics" && comparison}
+      {design === "analytics" && comparison}
       <Button type="link" onClick={() => setTable(table ? "" : "open")}>
         {table ? "收起每日数据" : "查看每日数据"}
       </Button>
@@ -403,7 +401,7 @@ export function Dashboard({
   const storeLabel = storeName ? `${storeName} · ${store}` : store;
   return (
     <div
-      className={`dashboard design-dashboard design-${design}${preview.comparison ? " experience-pilot" : ""}`}
+      className={`dashboard design-dashboard design-${design} workspace-experience`}
     >
       {!embedded && (
         <PageHead
@@ -419,8 +417,8 @@ export function Dashboard({
         />
       )}
       <DesignPreviewBar {...preview} extra={embedded ? refresh : undefined} />
-      {preview.comparison ? (
-        <dl className="pilot-dashboard-scope">
+      <div className="dashboard-context">
+        <dl className="dashboard-context-facts">
           <div>
             <dt>当前门店</dt>
             <dd>{storeLabel}</dd>
@@ -448,17 +446,13 @@ export function Dashboard({
             </>
           )}
         </dl>
-      ) : (
-        <div className="dashboard-intro">
-          <strong className="dashboard-store">当前门店 {storeLabel}</strong>
-          {embedded && (
-            <>
-              {chooseDesign}
-              {refresh}
-            </>
-          )}
-        </div>
-      )}
+        {embedded && !preview.comparison && (
+          <Space wrap>
+            {chooseDesign}
+            {refresh}
+          </Space>
+        )}
+      </div>
       {(design === "operations" || !summary) && queueSection}
       <ErrorNotice error={data.error} onRetry={data.refresh} />
       <Spin spinning={data.loading}>
@@ -467,22 +461,6 @@ export function Dashboard({
         )}
         {summary && sums && (
           <>
-            {!preview.comparison && (
-              <div className="dashboard-intro">
-                <span>
-                  门店交易 · {summary.from.slice(0, 10)} 至{" "}
-                  {summary.to.slice(0, 10)} UTC
-                </span>
-                <span>
-                  {projectionTime
-                    ? `最近投影更新 ${time(projectionTime)}`
-                    : "此窗口暂无投影更新时间"}
-                </span>
-                <span className="dashboard-updated">
-                  读取于 {time(summary.generatedAt)}
-                </span>
-              </div>
-            )}
             {design === "analytics" ? (
               <div className="design-trade-analysis">
                 {metrics}

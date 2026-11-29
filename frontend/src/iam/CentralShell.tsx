@@ -110,7 +110,11 @@ export function CentralShell({
           tabIndex={-1}
           aria-label="业务内容"
         >
-          <div className="organization-context">
+          <div
+            className="organization-context"
+            role="group"
+            aria-label="当前组织"
+          >
             <span>当前组织</span>
             <Typography.Text type="secondary" copyable={{ text: tenant }}>
               <span title={tenant}>{tenant}</span>

@@ -770,8 +770,8 @@ export function Pager({
     after === (typeof after === "number" ? numberInitial : stringInitial);
   const blocked = loading || !!error || paginationDisabled;
   return (
-    <div className="pager">
-      <span className="list-count">
+    <div className="pager" role="group" aria-label="列表分页">
+      <span className="list-count" aria-live="polite" aria-atomic="true">
         {loading
           ? "正在加载…"
           : error

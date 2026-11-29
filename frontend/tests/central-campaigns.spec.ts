@@ -116,6 +116,11 @@ test("活动创建独立于读取，长表单与关闭保护，丢响应后保�
   );
   await page.getByRole("tab", { name: "创建草稿", exact: true }).click();
   await page.getByRole("button", { name: "创建活动草稿", exact: true }).click();
+  const sections = page.getByRole("navigation", { name: "活动配置分区" });
+  const budget = sections.getByRole("button", { name: "优惠与预算" });
+  await budget.press("Enter");
+  await expect(budget).toHaveAttribute("aria-current", "location");
+  await expect(page.getByRole("heading", { name: "优惠与预算" })).toBeFocused();
   let dialog = await fillDraft(page);
   await screenshot(page, "create-1440");
   for (const width of [390, 320]) {

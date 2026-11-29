@@ -7,10 +7,7 @@ import { TradeLinks } from "../shared/workspaceLinks";
 import { OrderEvidencePanel } from "./OrderEvidencePanel";
 import { TradeRowFacts } from "../shared/TradeRowFacts";
 import { useCursorState } from "../shared/routeState";
-import {
-  useWorkspacePilot,
-  WorkspaceSectionNav,
-} from "../shared/WorkspacePreview";
+import { WorkspaceSectionNav } from "../shared/WorkspaceSectionNav";
 import {
   Button,
   Card,
@@ -59,7 +56,6 @@ export function Orders({
 }) {
   const preview = useDesignPreview(admin ? "operations" : undefined);
   const { design } = preview;
-  const pilot = useWorkspacePilot();
   const operations = design === "operations";
   const analytics = design === "analytics";
   const compact = Grid.useBreakpoint().md === false;
@@ -147,7 +143,7 @@ export function Orders({
     <Workbench>
       {workspaceId && (
         <div
-          className={`order-workspace${admin ? " design-order-detail" : ""}${admin && (pilot || preview.comparison) ? " experience-pilot" : ""}`}
+          className={`order-workspace${admin ? " design-order-detail workspace-experience" : ""}`}
         >
           <div
             ref={detailHeading}
@@ -170,7 +166,6 @@ export function Orders({
             capabilities={capabilities}
             onUpdate={resource.refresh}
             fullWorkspace={admin}
-            pilot={admin && (pilot || !!preview.comparison)}
           />
         </div>
       )}
@@ -180,7 +175,7 @@ export function Orders({
         hidden={!!workspaceId}
         className={
           design
-            ? `design-orders design-${design}${preview.comparison ? " experience-pilot" : ""}`
+            ? `design-orders design-${design} workspace-experience`
             : undefined
         }
       >
@@ -207,11 +202,7 @@ export function Orders({
         />
         <DesignPreviewBar {...preview} />
         {analytics && resource.data && (
-          <OrderPageComposition
-            rows={resource.data}
-            showCoverage={!!preview.comparison}
-            {...filters}
-          />
+          <OrderPageComposition rows={resource.data} {...filters} />
         )}
         <ErrorNotice error={resource.error} onRetry={resource.refresh} />
         <ListPanel
@@ -409,14 +400,12 @@ function OrderDetails({
   capabilities,
   onUpdate,
   fullWorkspace = false,
-  pilot = false,
 }: {
   id: string;
   admin: boolean;
   capabilities: Capabilities;
   onUpdate: () => void;
   fullWorkspace?: boolean;
-  pilot?: boolean;
 }) {
   const prefix = admin ? "/admin/orders/" : "/orders/";
   const order = useResource<Order>(prefix + encode(id));
@@ -437,8 +426,8 @@ function OrderDetails({
   ];
   const title = (index: number) => {
     const { id, label } = sections[index];
-    return pilot ? (
-      <h2 id={id} tabIndex={-1} className="pilot-record-title">
+    return fullWorkspace ? (
+      <h2 id={id} tabIndex={-1} className="order-section-title">
         {label}
       </h2>
     ) : (
@@ -528,7 +517,7 @@ function OrderDetails({
               }
             />
           </div>
-          {pilot && (
+          {fullWorkspace && (
             <WorkspaceSectionNav
               label="订单详情分区"
               sections={sections}
@@ -632,7 +621,7 @@ function OrderDetails({
             >
               {!paymentVisible && (
                 <Typography.Text type="secondary">
-                  {pilot
+                  {fullWorkspace
                     ? "查询支付后显示渠道状态与金额。"
                     : `支付方式 ${formatField("paymentKind", value.paymentKind)}`}
                 </Typography.Text>

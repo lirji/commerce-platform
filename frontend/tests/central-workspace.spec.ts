@@ -68,6 +68,9 @@ test("售后详情读取当前原单，显示实际门店和商品行", async ({
   await expect(detail.getByText("待退货入库", { exact: true })).toBeVisible();
   await expect(detail.getByText("STORE-1", { exact: true })).toBeVisible();
   await expect(detail.getByRole("cell", { name: "SKU-REAL" })).toBeVisible();
+  const sections = detail.getByRole("navigation", { name: "业务详情分区" });
+  await sections.getByRole("button", { name: "业务信息" }).press("Enter");
+  await expect(detail.getByRole("heading", { name: "业务信息" })).toBeFocused();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(
     detail.getByRole("columnheader", { name: "退款金额" }),
@@ -1091,9 +1094,9 @@ test("异常待办使用独立权限，同门店筛选和有界实数", async ({
     page.getByRole("link", { name: "查看待确认关闭的订单" }),
   ).toContainText("0 条");
   await expect(page.getByText("当前无队列读取权限")).toBeVisible();
-  await expect(
-    page.getByText("当前门店 STORE-A", { exact: true }),
-  ).toBeVisible();
+  const context = page.locator(".dashboard-context-facts");
+  await expect(context.getByText("当前门店", { exact: true })).toBeVisible();
+  await expect(context.getByText("STORE-A", { exact: true })).toBeVisible();
   await expect(page.getByText("结果未知的退款")).toHaveCount(0);
   expect(calls.some((url) => url.pathname === "/v1/admin/refunds")).toBe(false);
   const first = calls.find((url) => url.pathname === basePath)!;

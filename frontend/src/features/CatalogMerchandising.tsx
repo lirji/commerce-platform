@@ -174,20 +174,32 @@ export function CatalogStructure({ store }: { store: string }) {
                 dataSource={categories.data}
                 loading={categories.loading}
                 pagination={false}
+                scroll={{ x: 860 }}
                 columns={[
                   {
                     title: "类目",
+                    width: 132,
                     render: (_, r) => (
                       <span style={{ paddingLeft: (r.depth - 1) * 16 }}>
                         {r.name}
                       </span>
                     ),
                   },
-                  { title: "标识", dataIndex: "categoryId" },
-                  { title: "父级", render: (_, r) => r.parentId ?? "根类目" },
-                  { title: "层级", dataIndex: "depth" },
+                  { title: "标识", dataIndex: "categoryId", width: 142 },
+                  {
+                    title: "父级",
+                    width: 120,
+                    render: (_, r) => r.parentId ?? "根类目",
+                  },
+                  {
+                    title: "层级",
+                    dataIndex: "depth",
+                    width: 64,
+                    align: "right",
+                  },
                   {
                     title: "平台类目",
+                    width: 168,
                     render: (_, row) =>
                       platformOptions?.find(
                         ({ value }) => value === row.platformCategoryCode,
@@ -197,11 +209,13 @@ export function CatalogStructure({ store }: { store: string }) {
                   },
                   {
                     title: "状态",
+                    width: 82,
                     dataIndex: "status",
                     render: (v) => <Status value={v} />,
                   },
                   {
                     title: "操作",
+                    width: 152,
                     className: "row-actions-cell",
                     render: (_, r) => (
                       <RowActions>
@@ -349,10 +363,16 @@ export function CatalogStructure({ store }: { store: string }) {
                 dataSource={templates.data}
                 loading={templates.loading}
                 pagination={false}
+                scroll={{ x: 640 }}
                 columns={[
-                  { title: "模板", dataIndex: "name" },
-                  { title: "标识", dataIndex: "templateId" },
-                  { title: "最新版本", dataIndex: "version" },
+                  { title: "模板", dataIndex: "name", width: 144 },
+                  { title: "标识", dataIndex: "templateId", width: 144 },
+                  {
+                    title: "最新版本",
+                    dataIndex: "version",
+                    width: 88,
+                    align: "right",
+                  },
                   {
                     title: "允许组合",
                     render: (_, r) =>

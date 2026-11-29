@@ -14,6 +14,7 @@ import {
 } from "../shared/ui";
 import { useListFilters } from "../shared/listFilters";
 import { useCursorState } from "../shared/routeState";
+import { WorkspaceSectionNav } from "../shared/WorkspaceSectionNav";
 import { OrderEventLink, TradeLinks } from "../shared/workspaceLinks";
 import { compactTradeFields, TradeRowFacts } from "../shared/TradeRowFacts";
 import {
@@ -27,7 +28,6 @@ import {
   Grid,
   Input,
   InputNumber,
-  Modal,
   Popover,
   Select,
   Space,
@@ -35,7 +35,7 @@ import {
   Typography,
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import { useMemo, useState, type ReactNode } from "react";
+import { useId, useMemo, useState, type ReactNode } from "react";
 import { RequestContext, useResource, type request } from "../shared/api";
 import { ErrorNotice, PageHead, money, time } from "../shared/ui";
 import type { Context } from "./api";
@@ -81,6 +81,13 @@ export function OperationDetails({
   lineItemsFirst?: boolean;
 }) {
   const lines = Array.isArray(row.items) ? (row.items as OperationRow[]) : [];
+  const sectionId = useId();
+  const [activeSection, setActiveSection] = useState<string>();
+  const sections = [
+    { id: `${sectionId}-items`, label: "商品明细" },
+    { id: `${sectionId}-facts`, label: "业务信息" },
+  ];
+  const sectioned = lineItemsFirst && lines.length > 0;
   const amounts = (
     [
       ["unitPrice", "单价"],
@@ -89,6 +96,13 @@ export function OperationDetails({
   ).filter(([key]) => lines.some((line) => line[key] != null));
   const facts = (
     <Descriptions
+      title={
+        sectioned && (
+          <h3 id={sections[1].id} tabIndex={-1} className="order-section-title">
+            {sections[1].label}
+          </h3>
+        )
+      }
       column={{ xs: 1, sm: 2 }}
       bordered
       size="small"
@@ -101,7 +115,13 @@ export function OperationDetails({
   );
   const lineItems = lines.length > 0 && (
     <section className="workspace-detail-lines" aria-label="商品明细">
-      <h3>商品明细</h3>
+      <h3
+        id={sectioned ? sections[0].id : undefined}
+        tabIndex={sectioned ? -1 : undefined}
+        className={sectioned ? "order-section-title" : undefined}
+      >
+        商品明细
+      </h3>
       <Table<OperationRow>
         tools={false}
         size="small"
@@ -111,10 +131,11 @@ export function OperationDetails({
         dataSource={lines}
         columns={[
           { title: "商品规格", dataIndex: "skuId" },
-          { title: "数量", dataIndex: "quantity" },
+          { title: "数量", dataIndex: "quantity", align: "right" },
           ...amounts.map(([dataIndex, title]) => ({
             dataIndex,
             title,
+            align: "right" as const,
             render: (v: unknown) => (v == null ? "—" : money(v)),
           })),
         ]}
@@ -123,6 +144,14 @@ export function OperationDetails({
   );
   return (
     <>
+      {sectioned && (
+        <WorkspaceSectionNav
+          label="业务详情分区"
+          sections={sections}
+          current={activeSection}
+          onSelect={setActiveSection}
+        />
+      )}
       {lineItemsFirst && lineItems}
       {facts}
       {!lineItemsFirst && lineItems}
@@ -547,15 +576,15 @@ export function OperationAction({
         </Button>
       </Space>
       <ErrorNotice error={access.error} onRetry={access.refresh} />
-      <Modal
+      <RecordModal
         className="operations-modal"
         open={open}
         title={label}
-        centered
         width={560}
+        expandable={false}
         closable={!command.busy && !command.frozen}
         keyboard={!command.busy && !command.frozen}
-        maskClosable={false}
+        mask={{ closable: false }}
         onCancel={close}
         styles={{ body: { maxHeight: "66vh", overflowY: "auto" } }}
         footer={
@@ -670,7 +699,7 @@ export function OperationAction({
           </Form>
           {result !== undefined && <OperationResult value={result} />}
         </Space>
-      </Modal>
+      </RecordModal>
     </>
   );
 }

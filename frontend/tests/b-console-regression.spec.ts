@@ -522,7 +522,6 @@ test("订单完整详情回到原行和列表位置，失败重试保留游标�
     const query = new URLSearchParams({
       store: "store-1",
       after: "20",
-      experience: "pilot",
       "Orders.query": JSON.stringify({ status: "PENDING_PAYMENT", limit: 25 }),
     });
     location.hash = "orders?" + query;
