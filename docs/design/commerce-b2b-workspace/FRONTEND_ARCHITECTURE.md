@@ -1,6 +1,6 @@
 # 交易中心 B 端体验样板
 
-基线为 `aba7844`。商品经营从授权账户的 `/#skus` 打开，`/#shop` 是会员选购入口。覆盖范围沿用 [69 个 B 端入口清单](../../delivery/b-console-product-experience/PAGE_CHECKLIST.md)。本阶段由运营和商家授权入口验证五类作业，后续推广沿用中央和平台原有授权入口。
+样板基线为 `aba7844`。用户已确认选定方向，日常入口以[推广交付记录](../../delivery/commerce-b2b-workspace/ROLLOUT_STATUS.md)为准。商品经营从授权账户的 `/#skus` 打开，`/#shop` 是会员选购入口。覆盖范围沿用 [69 个 B 端入口清单](../../delivery/b-console-product-experience/PAGE_CHECKLIST.md)。本阶段由运营和商家授权入口验证五类作业，后续推广沿用中央和平台原有授权入口。
 
 ## 参考调研
 
