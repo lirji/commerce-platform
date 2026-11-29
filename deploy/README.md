@@ -72,6 +72,10 @@ python3 scripts/seed-menu-demo.py --verify --platform-access .local/platform-cat
 
 `COMMERCE_ORDER_NUMBER_MODE` 默认 `random`。选择 `segment` 使用按北京时间业务日分配的十位序号，`COMMERCE_ORDER_NUMBER_SEGMENT_SIZE` 默认 `10000`。选择 `snowflake` 时为每个实例分配 `COMMERCE_ORDER_NUMBER_WORKER_ID`（0–1023）。两种策略使用同一权威 MySQL 的 V94 水位表，数据库切换需要保留已提交发号水位，并阻止旧主继续分配。
 
+两种分布式模式启动时先确认首个区间已提交。`COMMERCE_ORDER_NUMBER_WAIT_BUDGET` 默认 `50ms`，范围 `1ms` 至 `500ms`，只约束运行时取号等待。缓冲耗尽时一起等待同一笔后台领号，超时按现有 `503` 契约返回。
+
+号段模式可按单实例峰值设置 `COMMERCE_ORDER_NUMBER_SEGMENT_PEAK_PER_SECOND`，并按实测设置 `COMMERCE_ORDER_NUMBER_SEGMENT_REFILL_TAIL`（默认 `200ms`）。预取时保留约两倍补号期间的需求量，段长至少为该阈值两倍。峰值设置为 `0` 时按配置段长的一半触发预取。北京时间午夜前一分钟开始预领次日首段。雪花进入窗口后半程时在后台预领下一窗。
+
 先部署支持三种格式读取的版本，再启用新发号策略。策略切回 `random` 可以继续在兼容版本读取已发出的号。号段和雪花窗口允许跳号。运行与验收边界见[商城订单发号交付记录](../docs/delivery/order-number-generators/DELIVERY_STATUS.md)。
 
 ## Phase 7 营销滚动发布约束

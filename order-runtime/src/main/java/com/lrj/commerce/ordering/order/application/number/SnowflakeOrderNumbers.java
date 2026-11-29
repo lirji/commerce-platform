@@ -1,8 +1,10 @@
 package com.lrj.commerce.ordering.order.application.number;
 
-import java.time.Instant;
-
 import com.lrj.commerce.kernel.BusinessNumber;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
 
 /** 41 位逻辑毫秒、10 位节点号及 12 位序号，热路径在本机生成。 */
 final class SnowflakeOrderNumbers {
@@ -13,17 +15,22 @@ final class SnowflakeOrderNumbers {
     private static final long TIME_LIMIT = 1L << 41;
     private static final int SEQUENCE_LIMIT = 1 << SEQUENCE_BITS;
     private static final long WINDOW_MILLIS = 1_000;
+    private static final long PREFETCH_MILLIS = WINDOW_MILLIS / 2;
     private static final long MAX_LOGICAL_LEAD_MILLIS = 5_000;
 
     private final OrderNumberAllocation allocation;
+    private final OrderNumberRefill refill;
+    private final Duration wait;
     private final int worker;
     private final String namespace;
-    private long windowEnd;
+    private OrderNumberAllocation.Range window;
     private long lastMillis = -1;
     private int sequence;
 
-    SnowflakeOrderNumbers(OrderNumberAllocation allocation, int worker) {
+    SnowflakeOrderNumbers(OrderNumberAllocation allocation, Executor executor, int worker, Duration wait) {
         this.allocation = allocation;
+        this.refill = new OrderNumberRefill(executor);
+        this.wait = wait;
         this.worker = worker;
         namespace = "snowflake-" + worker;
     }
@@ -33,26 +40,54 @@ final class SnowflakeOrderNumbers {
         return BusinessNumber.snowflakeOrder(createdAt, allocate(createdAt.toEpochMilli() - EPOCH));
     }
 
-    private synchronized long allocate(long observed) {
-        if (observed < 0 || observed >= TIME_LIMIT) throw OrderNumberAllocation.unavailable();
-        long millis = Math.max(observed, lastMillis);
-        int ordinal = millis == lastMillis ? sequence + 1 : 0;
-        if (ordinal == SEQUENCE_LIMIT) {
-            millis++;
-            ordinal = 0;
-        }
-        long latest = Math.min(observed + MAX_LOGICAL_LEAD_MILLIS, TIME_LIMIT - 1);
-        if (millis > latest) throw OrderNumberAllocation.unavailable();
+    private long allocate(long observed) {
+        long latest = latestStart(observed);
+        long deadline = System.nanoTime() + wait.toNanos();
+        while (true) {
+            CompletableFuture<OrderNumberAllocation.Range> pending;
+            synchronized (this) {
+                long millis = Math.max(observed, lastMillis);
+                int ordinal = millis == lastMillis ? sequence + 1 : 0;
+                if (ordinal == SEQUENCE_LIMIT) {
+                    millis++;
+                    ordinal = 0;
+                }
+                if (millis > latest) throw OrderNumberAllocation.unavailable();
 
-        if (millis >= windowEnd) {
-            // 即使节点号重复配置或上个进程来不及落盘，旧窗口也不会重新领取。
-            var window = allocation.reserve(namespace, millis, latest, TIME_LIMIT, WINDOW_MILLIS);
-            millis = window.start();
-            windowEnd = window.end();
-            ordinal = 0;
+                if (window == null || millis >= window.end()) {
+                    var ready = refill.takeReady();
+                    if (ready != null) window = ready;
+                }
+                if (window != null && millis < window.start()) {
+                    millis = window.start();
+                    ordinal = 0;
+                }
+                if (millis > latest) throw OrderNumberAllocation.unavailable();
+                if (window != null && millis < window.end()) {
+                    lastMillis = millis;
+                    sequence = ordinal;
+                    if (window.end() - millis <= PREFETCH_MILLIS && window.end() <= latest && refill.canRequest())
+                        request(window.end(), latest);
+                    return (millis << (WORKER_BITS + SEQUENCE_BITS)) | ((long) worker << SEQUENCE_BITS) | ordinal;
+                }
+                pending = request(millis, latest);
+            }
+            OrderNumberRefill.await(pending, deadline);
         }
-        lastMillis = millis;
-        sequence = ordinal;
-        return (millis << (WORKER_BITS + SEQUENCE_BITS)) | ((long) worker << SEQUENCE_BITS) | ordinal;
+    }
+
+    /** 启动时同样从持久水位领取，避免重启或重复节点号复用旧窗口。 */
+    synchronized CompletableFuture<OrderNumberAllocation.Range> prewarm(Instant instant) {
+        long observed = instant.toEpochMilli() - EPOCH;
+        return request(observed, latestStart(observed));
+    }
+
+    private long latestStart(long observed) {
+        if (observed < 0 || observed >= TIME_LIMIT) throw OrderNumberAllocation.unavailable();
+        return Math.min(observed + MAX_LOGICAL_LEAD_MILLIS, TIME_LIMIT - 1);
+    }
+
+    private CompletableFuture<OrderNumberAllocation.Range> request(long minimum, long latest) {
+        return refill.request(() -> allocation.reserve(namespace, minimum, latest, TIME_LIMIT, WINDOW_MILLIS));
     }
 }

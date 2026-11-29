@@ -3,7 +3,7 @@
 <!-- order-number-generators:start -->
 ## 商城订单分布式发号
 
-- 雪花和号段已接入下单，MySQL 并发、故障注入及 HTTP 下单定向回归通过。[方案与交付状态](docs/delivery/order-number-generators/DELIVERY_STATUS.md) 为恢复入口，Git 与完整回归回执保存在 `.local/order-number-generators/`。
+- 已实现号段和雪花锁外补号，真实 MySQL 和下单定向回归通过。基线 `2409b7a`，分支 `refactor/order-number-refill`。[方案与交付状态](docs/delivery/order-number-generators/DELIVERY_STATUS.md) 为恢复入口，本轮记录在 `.local/order-number-refill/`。
 <!-- order-number-generators:end -->
 
 <!-- merchant-workbench:start -->
