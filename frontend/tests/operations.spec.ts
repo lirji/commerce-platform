@@ -90,15 +90,24 @@ test("会员生命周期：资料、冻结恢复、终态及审计记录", async
   });
 });
 
-test("门店运营：商品规格、调价上下架与当前会话即时撤权", async ({ page }) => {
+test("商家后台：商品规格、调价上下架与当前会话即时撤权", async ({ page }) => {
   await login(page, "operator");
-  await expect(page.getByRole("menuitem")).toHaveCount(1);
+  await expect(page.getByText("商家后台", { exact: true })).toBeVisible();
+  await expect(page.getByRole("tab")).toHaveText([
+    "销售规格",
+    "商品资料",
+    "批量计划",
+    "类目与模板",
+  ]);
+  await expect(page.getByRole("navigation", { name: "经营导航" })).toHaveCount(
+    0,
+  );
   await expect(page.getByText("精品咖啡小盒", { exact: true })).toBeVisible();
   const stores = await api("/operations/stores", undefined, "operator");
   expect(stores.map((s: { storeId: string }) => s.storeId)).toEqual([
     "brand-store",
   ]);
-  await page.getByRole("tab", { name: "商品资料（SPU）", exact: true }).click();
+  await page.getByRole("tab", { name: "商品资料", exact: true }).click();
   await page.getByRole("button", { name: "创建商品", exact: true }).click();
   for (const [label, value] of [
     ["商品标识", "ui-product"],
@@ -109,9 +118,7 @@ test("门店运营：商品规格、调价上下架与当前会话即时撤权",
     await page.getByLabel(label, { exact: true }).fill(value);
   await submit(page);
   await expect(page.getByText("浏览器规格商品", { exact: true })).toBeVisible();
-  await page
-    .getByRole("tab", { name: "销售规格与上下架", exact: true })
-    .click();
+  await page.getByRole("tab", { name: "销售规格", exact: true }).click();
   await page.getByRole("button", { name: "创建销售规格", exact: true }).click();
   for (const [label, value] of [
     ["SKU标识", "ui-sku"],
