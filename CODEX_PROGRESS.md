@@ -1,5 +1,11 @@
 # Codex Progress
 
+<!-- merchant-workbench:start -->
+## 商家后台体验改造
+
+- 商家登录后的商品后台已改造并验证。[交付状态](docs/delivery/merchant-workbench/DELIVERY_STATUS.md)为恢复入口。证据在 `.local/merchant-workbench/`。
+<!-- merchant-workbench:end -->
+
 <!-- commerce-b2b-workspace:start -->
 ## 交易中心 B 端视觉与产品体验样板
 
