@@ -1,10 +1,11 @@
 import { Button, Segmented } from "antd";
+import type { ReactNode } from "react";
 import { useRouteState } from "../shared/routeState";
 
 const designs = {
-  minimal: "现代简约",
-  operations: "高密度运营",
-  analytics: "数据驱动",
+  minimal: { label: "现代简约", purpose: "快速概览，直接查找目标记录。" },
+  operations: { label: "高密度运营", purpose: "优先查看异常和处理队列。" },
+  analytics: { label: "数据驱动", purpose: "先看经营趋势或当前结果组成。" },
 } as const;
 
 type Design = keyof typeof designs;
@@ -28,20 +29,25 @@ export function DesignPreviewBar({
   comparison,
   close,
   select,
-}: ReturnType<typeof useDesignPreview>) {
+  extra,
+}: ReturnType<typeof useDesignPreview> & { extra?: ReactNode }) {
   if (!comparison) return null;
   return (
     <div className="design-preview-switch">
-      <span>设计预览</span>
+      <span>方案比较</span>
       <Segmented
         aria-label="设计方案"
-        options={Object.entries(designs).map(([value, label]) => ({
-          label,
+        options={Object.entries(designs).map(([value, design]) => ({
+          label: design.label,
           value,
         }))}
         value={comparison}
         onChange={select}
       />
+      <span className="pilot-design-purpose">
+        {designs[comparison].purpose}
+      </span>
+      {extra}
       <Button type="text" onClick={close}>
         退出预览
       </Button>

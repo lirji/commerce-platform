@@ -1,0 +1,279 @@
+/* 代表页经显式预览链接启用，共用现有主题与控件。 */
+.experience-pilot {
+  --pilot-section-gap: 16px;
+  --pilot-section-padding: 16px;
+}
+
+.experience-pilot .design-preview-switch {
+  margin-block: 0 var(--pilot-section-gap);
+  padding: 8px 12px;
+  gap: 8px 12px;
+  background: var(--surface);
+  border-radius: 8px;
+}
+
+.design-preview-switch .pilot-design-purpose {
+  flex: 1 1 180px;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.pilot-dashboard-scope {
+  display: flex;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: 8px clamp(16px, 3vw, 40px);
+  margin: 0 0 var(--pilot-section-gap);
+  padding: 10px 0 12px;
+  border-block-end: 1px solid var(--line);
+}
+
+.pilot-dashboard-scope > div {
+  min-width: 0;
+}
+
+.pilot-dashboard-scope dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.pilot-dashboard-scope dd {
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 1.55;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.admin-app .experience-pilot.design-minimal .metric-grid {
+  gap: 0;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.admin-app .experience-pilot.design-minimal .metric-grid .metric-card {
+  border: 0;
+  border-inline-end: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+}
+
+.admin-app
+  .experience-pilot.design-minimal
+  .metric-grid
+  .metric-card:last-child {
+  border-inline-end: 0;
+}
+
+.experience-pilot.design-minimal .metric-card .ui-icon,
+.experience-pilot.design-operations .metric-card .ui-icon {
+  display: none;
+}
+
+.experience-pilot.design-dashboard .metric-card .dashboard-metric-choice {
+  border-radius: 0;
+}
+
+.experience-pilot.design-dashboard .dashboard-metric-choice:focus-visible {
+  outline-offset: -3px;
+}
+
+.experience-pilot.design-operations .design-dashboard-queues > .ant-card {
+  box-shadow: none;
+  margin-block-start: 0 !important;
+}
+
+.experience-pilot.design-operations .exception-queues {
+  gap: 0;
+}
+
+.experience-pilot.design-operations .exception-queue-entry {
+  display: grid;
+  min-height: 0;
+  align-content: start;
+  gap: 2px;
+  padding: 6px 12px;
+  border: 0;
+  border-inline-start: 1px solid var(--line);
+  background: transparent;
+  border-radius: 0;
+}
+
+.experience-pilot.design-operations
+  .exception-queues
+  > div:first-child
+  .exception-queue-entry {
+  border-inline-start: 0;
+}
+
+.experience-pilot.design-analytics .design-trade-analysis {
+  background: var(--surface);
+  padding: var(--pilot-section-padding);
+}
+
+.experience-pilot.design-analytics .trend-card {
+  border: 0;
+  border-block-start: 1px solid var(--line);
+  border-radius: 0;
+}
+
+.experience-pilot.design-analytics .trend-scale .trend-plot {
+  height: clamp(160px, 14vw, 235px);
+}
+
+.experience-pilot.design-analytics
+  .trend-card
+  > :is(.ant-card-head, .ant-card-body) {
+  padding-inline: 4px;
+}
+
+.experience-pilot.design-orders .list-toolbar {
+  padding: 12px var(--pilot-section-padding);
+}
+
+.experience-pilot.design-orders .query-quick-states.design-order-queues {
+  gap: 0;
+  margin-block-end: 12px;
+  padding: 0 0 6px;
+  border-block-end: 1px solid var(--line);
+}
+
+.experience-pilot.design-orders .workspace-queue-choice {
+  min-height: 42px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 6px;
+}
+
+.experience-pilot.design-orders .design-order-composition {
+  gap: 0;
+  grid-template-columns: minmax(140px, 0.75fr) minmax(0, 3fr);
+  padding: var(--pilot-section-padding);
+  background: var(--surface);
+}
+
+.experience-pilot.design-orders .design-order-sample {
+  margin-inline-end: var(--pilot-section-padding);
+  padding: 0 var(--pilot-section-padding) 0 0;
+  border-inline-end: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+}
+
+.experience-pilot.design-orders .design-order-sample p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.pilot-catalog .design-store-scope {
+  margin-block-end: 4px;
+  padding: 10px 14px;
+}
+
+.pilot-catalog .design-catalog-toolbar {
+  padding-block-end: 4px;
+  border-block-end: 0;
+}
+
+.pilot-catalog .catalog-thumbnail {
+  width: 32px;
+  height: 32px;
+}
+
+.pilot-catalog .list-toolbar {
+  padding-block: 10px;
+}
+
+.pilot-catalog .business-table-context {
+  margin-inline-end: 0;
+}
+
+.pilot-section-nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  padding: 6px 8px;
+  border-block-end: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.pilot-section-nav .ant-btn[aria-current="location"] {
+  background: var(--selected);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.experience-pilot .pilot-record-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  scroll-margin-block-start: 72px;
+}
+
+.design-order-detail.experience-pilot > .order-related {
+  padding-inline: 0;
+  border: 0;
+  background: transparent;
+}
+
+.design-order-detail.experience-pilot .pilot-section-nav {
+  padding-inline: 0;
+  background: transparent;
+}
+
+.design-campaign-editor.experience-pilot .pilot-section-nav {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  padding-inline: 0;
+  margin-block-end: var(--pilot-section-gap);
+}
+
+.design-campaign-editor.experience-pilot .design-campaign-section {
+  padding: 0 0 4px;
+  margin: 0 0 var(--pilot-section-gap);
+  border: 0;
+  border-block-end: 1px solid var(--line);
+  border-radius: 0;
+}
+
+@media (max-width: 1150px) {
+  .admin-app
+    .experience-pilot.design-minimal
+    .metric-grid
+    .metric-card:nth-child(2n),
+  .experience-pilot.design-operations
+    .exception-queues
+    > div:nth-child(2n + 1)
+    .exception-queue-entry {
+    border-inline-end: 0;
+    border-inline-start: 0;
+  }
+}
+
+@media (max-width: 767px) {
+  .experience-pilot {
+    --pilot-section-padding: 12px;
+  }
+
+  .experience-pilot .design-preview-switch {
+    align-items: start;
+  }
+
+  .experience-pilot.design-orders .design-order-composition {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .experience-pilot.design-orders .design-order-sample {
+    margin: 0 0 10px;
+    padding: 0 0 8px;
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--line);
+    flex-wrap: wrap;
+  }
+}

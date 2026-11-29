@@ -208,8 +208,18 @@ export function Loading({
 }) {
   return <Spin spinning={loading}>{children}</Spin>;
 }
-export function Workbench({ children }: { children: ReactNode }) {
-  return <div className="workbench">{children}</div>;
+export function Workbench({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={className ? `workbench ${className}` : "workbench"}>
+      {children}
+    </div>
+  );
 }
 export function PageHead({
   title,

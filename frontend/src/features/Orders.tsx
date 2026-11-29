@@ -8,6 +8,10 @@ import { OrderEvidencePanel } from "./OrderEvidencePanel";
 import { TradeRowFacts } from "../shared/TradeRowFacts";
 import { useCursorState } from "../shared/routeState";
 import {
+  useWorkspacePilot,
+  WorkspaceSectionNav,
+} from "../shared/WorkspacePreview";
+import {
   Button,
   Card,
   Descriptions,
@@ -17,7 +21,7 @@ import {
   Space,
   Typography,
 } from "antd";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type {
   Order,
   Payment,
@@ -55,6 +59,7 @@ export function Orders({
 }) {
   const preview = useDesignPreview(admin ? "operations" : undefined);
   const { design } = preview;
+  const pilot = useWorkspacePilot();
   const operations = design === "operations";
   const analytics = design === "analytics";
   const compact = Grid.useBreakpoint().md === false;
@@ -142,7 +147,7 @@ export function Orders({
     <Workbench>
       {workspaceId && (
         <div
-          className={`order-workspace${admin ? " design-order-detail" : ""}`}
+          className={`order-workspace${admin ? " design-order-detail" : ""}${admin && (pilot || preview.comparison) ? " experience-pilot" : ""}`}
         >
           <div
             ref={detailHeading}
@@ -165,6 +170,7 @@ export function Orders({
             capabilities={capabilities}
             onUpdate={resource.refresh}
             fullWorkspace={admin}
+            pilot={admin && (pilot || !!preview.comparison)}
           />
         </div>
       )}
@@ -172,7 +178,11 @@ export function Orders({
         ref={listRef}
         tabIndex={-1}
         hidden={!!workspaceId}
-        className={design ? `design-orders design-${design}` : undefined}
+        className={
+          design
+            ? `design-orders design-${design}${preview.comparison ? " experience-pilot" : ""}`
+            : undefined
+        }
       >
         <PageHead
           eyebrow={admin ? "交易与交付" : undefined}
@@ -197,7 +207,11 @@ export function Orders({
         />
         <DesignPreviewBar {...preview} />
         {analytics && resource.data && (
-          <OrderPageComposition rows={resource.data} {...filters} />
+          <OrderPageComposition
+            rows={resource.data}
+            showCoverage={!!preview.comparison}
+            {...filters}
+          />
         )}
         <ErrorNotice error={resource.error} onRetry={resource.refresh} />
         <ListPanel
@@ -395,12 +409,14 @@ function OrderDetails({
   capabilities,
   onUpdate,
   fullWorkspace = false,
+  pilot = false,
 }: {
   id: string;
   admin: boolean;
   capabilities: Capabilities;
   onUpdate: () => void;
   fullWorkspace?: boolean;
+  pilot?: boolean;
 }) {
   const prefix = admin ? "/admin/orders/" : "/orders/";
   const order = useResource<Order>(prefix + encode(id));
@@ -412,6 +428,23 @@ function OrderDetails({
   const command = useCommand();
   const [returnOpen, setReturnOpen] = useState(false);
   const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const sectionId = useId();
+  const [activeSection, setActiveSection] = useState<string>();
+  const sections = [
+    { id: `${sectionId}-items`, label: "商品明细" },
+    { id: `${sectionId}-payment`, label: "支付核对" },
+    { id: `${sectionId}-facts`, label: "交易信息" },
+  ];
+  const title = (index: number) => {
+    const { id, label } = sections[index];
+    return pilot ? (
+      <h2 id={id} tabIndex={-1} className="pilot-record-title">
+        {label}
+      </h2>
+    ) : (
+      label
+    );
+  };
   const refresh = () => {
     order.refresh();
     payment.refresh();
@@ -495,8 +528,16 @@ function OrderDetails({
               }
             />
           </div>
+          {pilot && (
+            <WorkspaceSectionNav
+              label="订单详情分区"
+              sections={sections}
+              current={activeSection}
+              onSelect={setActiveSection}
+            />
+          )}
           {!fullWorkspace && tradeFacts}
-          <Card size="small" title="商品明细" className="detail-block">
+          <Card size="small" title={title(0)} className="detail-block">
             <Table<QuoteLine>
               tools={false}
               rowKey="skuId"
@@ -577,7 +618,7 @@ function OrderDetails({
           {(fullWorkspace || paymentVisible) && (
             <Card
               size="small"
-              title={fullWorkspace ? "支付核对" : "支付状态"}
+              title={fullWorkspace ? title(1) : "支付状态"}
               className={fullWorkspace ? "design-order-payment" : undefined}
               extra={
                 paymentVisible ? (
@@ -591,7 +632,9 @@ function OrderDetails({
             >
               {!paymentVisible && (
                 <Typography.Text type="secondary">
-                  支付方式 {formatField("paymentKind", value.paymentKind)}
+                  {pilot
+                    ? "查询支付后显示渠道状态与金额。"
+                    : `支付方式 ${formatField("paymentKind", value.paymentKind)}`}
                 </Typography.Text>
               )}
               <ErrorNotice error={payment.error} onRetry={payment.refresh} />
@@ -649,7 +692,7 @@ function OrderDetails({
             </Card>
           )}
           {fullWorkspace && (
-            <Card size="small" title="交易信息" className="design-order-facts">
+            <Card size="small" title={title(2)} className="design-order-facts">
               {tradeFacts}
             </Card>
           )}

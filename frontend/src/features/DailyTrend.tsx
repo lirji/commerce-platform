@@ -28,15 +28,27 @@ export const trendLabels: Record<TrendMetric, string> = {
 export function DailyTrend({
   daily,
   metric,
+  startAtLastActivity = false,
 }: {
   daily: Daily[];
   metric: TrendMetric;
+  startAtLastActivity?: boolean;
 }) {
   const [selectedDay, setSelectedDay] = useState<string>();
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const rememberedIndex = daily.findIndex((day) => day.day === selectedDay);
+  const latestIndex = daily.length - 1;
+  const initialIndex = startAtLastActivity
+    ? daily.reduce(
+        (last, day, index) =>
+          day.orders > 0 || Number(day[metric]) !== 0 ? index : last,
+        -1,
+      )
+    : latestIndex;
   const selectedIndex =
-    rememberedIndex >= 0 ? rememberedIndex : Math.max(0, daily.length - 1);
+    rememberedIndex >= 0
+      ? rememberedIndex
+      : Math.max(0, initialIndex < 0 ? latestIndex : initialIndex);
   const selected = daily[selectedIndex];
   const showCount = metric === "paidOrders";
   const format = (value: string | number) =>

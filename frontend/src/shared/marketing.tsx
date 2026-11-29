@@ -1,5 +1,6 @@
 import { Button, Form, Input, Select, Space } from "antd";
 import { useId, useState } from "react";
+import { useWorkspacePilot, WorkspaceSectionNav } from "./WorkspacePreview";
 import type { Campaign, Rule } from "./contracts";
 import { encode, useCommand } from "./api";
 import {
@@ -291,6 +292,8 @@ export function CampaignEditor({
   const sectionPrefix = useId();
   const headingId = (key: (typeof campaignSections)[number]["key"]) =>
     `${sectionPrefix}-${key}`;
+  const pilot = useWorkspacePilot();
+  const [activeSection, setActiveSection] = useState(headingId("identity"));
   const command = useCommand();
   const [form] = Form.useForm();
   const rowAction = useRowAction();
@@ -424,14 +427,19 @@ export function CampaignEditor({
               touched: false,
             })),
           );
+          setActiveSection(headingId("identity"));
           setOpen(true);
         }}
       >
         {label}
       </Button>
       <RecordModal
-        width={880}
-        className="design-campaign-editor"
+        width={pilot ? 960 : 880}
+        className={
+          pilot
+            ? "design-campaign-editor experience-pilot"
+            : "design-campaign-editor"
+        }
         title={label}
         open={open}
         onCancel={closing.requestClose}
@@ -461,26 +469,48 @@ export function CampaignEditor({
               : "草稿保存后可继续审批发布。"}
           </p>
         </div>
-        <nav className="design-campaign-sections" aria-label="活动配置分区">
-          {campaignSections.map(({ key, label }) => (
-            <Button
-              key={key}
-              type="text"
-              aria-controls={headingId(key)}
-              onClick={() => {
-                const heading = document.getElementById(headingId(key));
-                heading?.focus({ preventScroll: true });
-                heading?.scrollIntoView({ block: "start" });
-              }}
-            >
-              {label}
-            </Button>
-          ))}
-        </nav>
+        {pilot ? (
+          <WorkspaceSectionNav
+            label="活动配置分区"
+            sections={campaignSections.map(({ key, label }) => ({
+              id: headingId(key),
+              label,
+            }))}
+            current={activeSection}
+            onSelect={setActiveSection}
+          />
+        ) : (
+          <nav className="design-campaign-sections" aria-label="活动配置分区">
+            {campaignSections.map(({ key, label }) => (
+              <Button
+                key={key}
+                type="text"
+                aria-controls={headingId(key)}
+                onClick={() => {
+                  const heading = document.getElementById(headingId(key));
+                  heading?.focus({ preventScroll: true });
+                  heading?.scrollIntoView({ block: "start" });
+                }}
+              >
+                {label}
+              </Button>
+            ))}
+          </nav>
+        )}
         <ErrorNotice error={command.error} />
         <Form
           form={form}
           layout="vertical"
+          onFocusCapture={
+            pilot
+              ? (event) => {
+                  const heading = (event.target as HTMLElement)
+                    .closest(".design-campaign-section")
+                    ?.getAttribute("aria-labelledby");
+                  if (heading) setActiveSection(heading);
+                }
+              : undefined
+          }
           scrollToFirstError={{ focus: true }}
           initialValues={{
             version: 1,

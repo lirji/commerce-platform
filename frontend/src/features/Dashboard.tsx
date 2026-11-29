@@ -26,6 +26,13 @@ import {
 import { encode, useResource } from "../shared/api";
 import { ErrorNotice, PageHead, money, time } from "../shared/ui";
 import { Icon, type IconName } from "../shared/Icon";
+
+function projectionTimestamp(value: string) {
+  return new Date(value).toLocaleString("zh-CN", {
+    hour12: false,
+    timeZone: "Asia/Shanghai",
+  });
+}
 type Summary = {
   storeId: string;
   from: string;
@@ -222,10 +229,15 @@ export function Dashboard({
           <summary>查看七日对比</summary>
           {comparison}
         </details>
-      ) : (
+      ) : !preview.comparison ? (
         comparison
-      )}
-      <DailyTrend daily={visibleDays} metric={metric} />
+      ) : null}
+      <DailyTrend
+        daily={visibleDays}
+        metric={metric}
+        startAtLastActivity={preview.comparison === "analytics"}
+      />
+      {preview.comparison === "analytics" && comparison}
       <Button type="link" onClick={() => setTable(table ? "" : "open")}>
         {table ? "收起每日数据" : "查看每日数据"}
       </Button>
@@ -388,8 +400,11 @@ export function Dashboard({
       比较设计
     </Button>
   );
+  const storeLabel = storeName ? `${storeName} · ${store}` : store;
   return (
-    <div className={`dashboard design-dashboard design-${design}`}>
+    <div
+      className={`dashboard design-dashboard design-${design}${preview.comparison ? " experience-pilot" : ""}`}
+    >
       {!embedded && (
         <PageHead
           eyebrow="经营工作台"
@@ -403,18 +418,47 @@ export function Dashboard({
           }
         />
       )}
-      <div className="dashboard-intro">
-        <strong className="dashboard-store">
-          当前门店 {storeName ? `${storeName} · ${store}` : store}
-        </strong>
-        {embedded && (
-          <>
-            {chooseDesign}
-            {refresh}
-          </>
-        )}
-      </div>
-      <DesignPreviewBar {...preview} />
+      <DesignPreviewBar {...preview} extra={embedded ? refresh : undefined} />
+      {preview.comparison ? (
+        <dl className="pilot-dashboard-scope">
+          <div>
+            <dt>当前门店</dt>
+            <dd>{storeLabel}</dd>
+          </div>
+          {summary && (
+            <>
+              <div>
+                <dt>交易窗口 UTC</dt>
+                <dd>
+                  {summary.from.slice(0, 10)} 至 {summary.to.slice(0, 10)}
+                </dd>
+              </div>
+              <div>
+                <dt>最近投影更新（北京时间）</dt>
+                <dd>
+                  {projectionTime
+                    ? projectionTimestamp(projectionTime)
+                    : "暂无"}
+                </dd>
+              </div>
+              <div>
+                <dt>读取时间（北京时间）</dt>
+                <dd>{projectionTimestamp(summary.generatedAt)}</dd>
+              </div>
+            </>
+          )}
+        </dl>
+      ) : (
+        <div className="dashboard-intro">
+          <strong className="dashboard-store">当前门店 {storeLabel}</strong>
+          {embedded && (
+            <>
+              {chooseDesign}
+              {refresh}
+            </>
+          )}
+        </div>
+      )}
       {(design === "operations" || !summary) && queueSection}
       <ErrorNotice error={data.error} onRetry={data.refresh} />
       <Spin spinning={data.loading}>
@@ -423,20 +467,22 @@ export function Dashboard({
         )}
         {summary && sums && (
           <>
-            <div className="dashboard-intro">
-              <span>
-                门店交易 · {summary.from.slice(0, 10)} 至{" "}
-                {summary.to.slice(0, 10)} UTC
-              </span>
-              <span>
-                {projectionTime
-                  ? `最近投影更新 ${time(projectionTime)}`
-                  : "此窗口暂无投影更新时间"}
-              </span>
-              <span className="dashboard-updated">
-                读取于 {time(summary.generatedAt)}
-              </span>
-            </div>
+            {!preview.comparison && (
+              <div className="dashboard-intro">
+                <span>
+                  门店交易 · {summary.from.slice(0, 10)} 至{" "}
+                  {summary.to.slice(0, 10)} UTC
+                </span>
+                <span>
+                  {projectionTime
+                    ? `最近投影更新 ${time(projectionTime)}`
+                    : "此窗口暂无投影更新时间"}
+                </span>
+                <span className="dashboard-updated">
+                  读取于 {time(summary.generatedAt)}
+                </span>
+              </div>
+            )}
             {design === "analytics" ? (
               <div className="design-trade-analysis">
                 {metrics}

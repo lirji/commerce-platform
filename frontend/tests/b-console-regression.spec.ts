@@ -464,9 +464,9 @@ test("订单快筛和近7天仅向服务端提交实际条件，游标跳转保�
   await page.getByRole("button", { name: "比较设计", exact: true }).click();
   const design = page.getByLabel("设计方案");
   await design.getByText("数据驱动", { exact: true }).click();
-  await expect(
-    page.getByRole("region", { name: "本页订单状态分布" }),
-  ).toContainText(/本页订单\s*3\s*条/);
+  const composition = page.getByRole("region", { name: "本页订单状态分布" });
+  await expect(composition).toContainText(/本页订单\s*3\s*条/);
+  await expect(composition).toContainText("涉及 1 家店铺");
   await expect(page.locator(".cursor-position")).toHaveText("第3页");
   await design.getByText("高密度运营", { exact: true }).click();
   await expect(page.locator(".cursor-position")).toHaveText("第3页");
@@ -522,6 +522,7 @@ test("订单完整详情回到原行和列表位置，失败重试保留游标�
     const query = new URLSearchParams({
       store: "store-1",
       after: "20",
+      experience: "pilot",
       "Orders.query": JSON.stringify({ status: "PENDING_PAYMENT", limit: 25 }),
     });
     location.hash = "orders?" + query;
@@ -544,6 +545,11 @@ test("订单完整详情回到原行和列表位置，失败重试保留游标�
     page.getByRole("region", { name: "订单完整详情" }),
   ).toBeFocused();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  const detailSections = page.getByRole("navigation", { name: "订单详情分区" });
+  const payment = detailSections.getByRole("button", { name: "支付核对" });
+  await payment.press("Enter");
+  await expect(page.getByRole("heading", { name: "支付核对" })).toBeFocused();
+  await expect(payment).toHaveAttribute("aria-current", "location");
   await page.getByRole("button", { name: "返回订单列表" }).click();
   await expect(opener).toBeFocused();
   await expect

@@ -3,6 +3,7 @@ import { BusinessId, Table } from "../shared/BusinessTable";
 import { useListFilters } from "../shared/listFilters";
 import { CursorBack } from "../shared/pagination";
 import { useRouteState, useCursorState } from "../shared/routeState";
+import { useWorkspacePilot } from "../shared/WorkspacePreview";
 import { RecordModal, RowActions } from "../shared/interactions";
 import {
   BatchCatalogAction,
@@ -100,6 +101,7 @@ export function ProductOperations({
   merchant?: boolean;
 }) {
   const compact = Grid.useBreakpoint().md === false;
+  const pilot = useWorkspacePilot();
   const [tab, setTab] = useRouteState("tab", "sku");
   const [batch, setBatch] = useState<Sku[]>([]);
   const [channelSku, setChannelSku] = useState<Sku>();
@@ -155,8 +157,11 @@ export function ProductOperations({
     setSkuAfter(cursor);
   };
   if (!store) return <Alert type="info" title="请先选择有经营权限的门店" />;
+  const batchAction = (
+    <BatchCatalogAction store={store} rows={batch} onDone={refresh} />
+  );
   return (
-    <Workbench>
+    <Workbench className={pilot ? "experience-pilot pilot-catalog" : undefined}>
       {!embedded && (
         <PageHead
           eyebrow="商品与门店"
@@ -233,11 +238,7 @@ export function ProductOperations({
                       />
                       <Space wrap>
                         <VariantCreator store={store} onDone={refresh} />
-                        <BatchCatalogAction
-                          store={store}
-                          rows={batch}
-                          onDone={refresh}
-                        />
+                        {!pilot && batchAction}
                         <Button loading={skus.loading} onClick={refresh}>
                           刷新
                         </Button>
@@ -265,6 +266,7 @@ export function ProductOperations({
               >
                 <Table<Sku>
                   tableId="sku"
+                  toolbarActions={pilot ? batchAction : undefined}
                   selectedUnit="个规格"
                   rowSelection={{
                     selectedRowKeys: batch.map((r) => r.skuId),
