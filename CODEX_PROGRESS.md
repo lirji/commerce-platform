@@ -1,5 +1,12 @@
 # Codex Progress
 
+<!-- commerce-b2b-workspace:start -->
+## 交易中心 B 端视觉与产品体验样板
+
+- 参考调研、规范、五类代表页面和三种可访问方案已验证。全量推广以本轮样板评审为下一步。
+- [设计与验收](docs/design/commerce-b2b-workspace/FRONTEND_ARCHITECTURE.md)及[交付状态](docs/delivery/commerce-b2b-workspace/DELIVERY_STATUS.md)为恢复入口。本轮本地证据在 `.local/commerce-b2b-workspace/`。
+<!-- commerce-b2b-workspace:end -->
+
 <!-- commerce-console-design-rollout:start -->
 ## 交易中心及商家端设计推广
 
