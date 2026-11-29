@@ -2,6 +2,8 @@ package com.lrj.commerce.app;
 
 import com.lrj.commerce.runtime.api.identity.Actor;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -342,6 +344,53 @@ class PersistedCommerceTest {
 						Integer.class, tenant));
 		assertEquals(404, call("GET", "/v1/orders/" + id, other, null, null).status());
 		assertEquals(404, call("POST", "/v1/orders/" + id + "/cancel", other, "foreign-cancel", null).status());
+	}
+
+	@ParameterizedTest(name = "{0} 真实下单并按原号幂等回放")
+	@CsvSource({ "segment, G[0-9]{10}", "snowflake, S[0-9]{19}" })
+	void distributedOrderNumbersUseTheNormalCheckout(String mode, String suffix) throws Exception {
+		seed();
+		stock("sku1", 3);
+		var oldOrder = post("/v1/orders", member, "old-order",
+				orderInput(post("/v1/quotes", member, "old-quote", basket(1))));
+		var quote = post("/v1/quotes", member, "distributed-quote", basket(1));
+		var input = orderInput(quote);
+		try (var app = new SpringApplicationBuilder(CommerceApplication.class)
+			.initializers(context -> context.getEnvironment().getPropertySources().addFirst(new MapPropertySource(
+					"order-number-" + mode, Map.of("server.port", 0, "spring.datasource.url",
+							System.getenv("COMMERCE_TEST_DB_URL"), "spring.datasource.username",
+							System.getenv("COMMERCE_DB_USER"), "spring.datasource.password",
+							System.getenv("COMMERCE_DB_PASSWORD"), "commerce.workers-enabled", false,
+							"commerce.order-number.mode", mode, "commerce.order-number.worker-id", 703,
+							"commerce.order-number.segment-size", 4))))
+			.run()) {
+			int appPort = ((ServletWebServerApplicationContext) app).getWebServer().getPort();
+			var created = callAt(appPort, "POST", "/v1/orders", member, "distributed-order", input);
+			assertEquals(200, created.status(), created.body().toString());
+			String number = created.body().path("businessNo").asString();
+			String id = created.body().path("orderId").asString();
+			assertTrue(number.matches("COM-ORD-[0-9]{6}-" + suffix));
+			assertEquals(number, jdbc.queryForObject(
+					"SELECT business_no FROM order_record WHERE tenant_id=? AND order_id=?", String.class, tenant, id));
+			assertEquals(created, callAt(appPort, "POST", "/v1/orders", member, "distributed-order", input));
+			var oldRead = callAt(appPort, "GET", "/v1/orders/" + oldOrder.path("businessNo").asString(), member, null, null);
+			assertEquals(200, oldRead.status());
+			assertEquals(oldOrder.path("orderId"), oldRead.body().path("orderId"));
+			// 随机发号实例仍能回放新实例的命令，用完整号码和业务日尾号查新订单。
+			assertEquals(created.body(), post("/v1/orders", member, "distributed-order", input));
+			assertEquals(id, call("GET", "/v1/orders/" + number, member, null, null).body().path("orderId").asString());
+			var list = call("GET", "/v1/orders?q=" + number, member, null, null);
+			assertEquals(200, list.status());
+			assertEquals(id, list.body().path(0).path("orderId").asString());
+			String tail = number.substring(number.length() - 4);
+			var byTail = call("GET", "/v1/orders?q=" + number.substring(8, 14) + "-" + tail, member, null, null);
+			assertEquals(200, byTail.status());
+			assertTrue(byTail.body().toString().contains(number));
+			assertEquals(tail, jdbc.queryForObject(
+					"SELECT no_tail FROM order_record WHERE tenant_id=? AND order_id=?", String.class, tenant, id));
+			assertEquals(2, stockValue("held"));
+			assertEquals(404, call("GET", "/v1/orders/" + number, other, null, null).status());
+		}
 	}
 
 	@Test

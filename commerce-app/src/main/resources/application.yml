@@ -9,6 +9,10 @@ server:
     max-connections: 256
     accept-count: 64
 commerce:
+  order-number:
+    mode: ${COMMERCE_ORDER_NUMBER_MODE:random}
+    worker-id: ${COMMERCE_ORDER_NUMBER_WORKER_ID:-1}
+    segment-size: ${COMMERCE_ORDER_NUMBER_SEGMENT_SIZE:10000}
   marketing:
     # 仅在所有旧节点退出后开启，旧二进制会忽略coupon字段而丢失赠券承诺。
     coupon-enabled: ${COMMERCE_MARKETING_COUPON_ENABLED:false}

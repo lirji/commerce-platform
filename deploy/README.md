@@ -68,6 +68,12 @@ python3 scripts/seed-menu-demo.py --verify --platform-access .local/platform-cat
 - `./deploy/down.sh` 仅停止本应用；之后 up 恢复。同源 UI 和业务数据应仍可查询。共享 MySQL 不受这些命令管理。
 - 发布前保存已验证 jar/image 的不可变引用；先验证迁移与事件兼容，再切应用版本。Flyway 已应用迁移不允许改历史或执行 clean。V13 扩展了权益来源和可空订单关联，不能无验证回退到 S8 旧应用。S9+ 也需要检查具体 schema/事件兼容，不承诺任意旧镜像能滚回。
 
+## 商城订单发号
+
+`COMMERCE_ORDER_NUMBER_MODE` 默认 `random`。选择 `segment` 使用按北京时间业务日分配的十位序号，`COMMERCE_ORDER_NUMBER_SEGMENT_SIZE` 默认 `10000`。选择 `snowflake` 时为每个实例分配 `COMMERCE_ORDER_NUMBER_WORKER_ID`（0–1023）。两种策略使用同一权威 MySQL 的 V94 水位表，数据库切换需要保留已提交发号水位，并阻止旧主继续分配。
+
+先部署支持三种格式读取的版本，再启用新发号策略。策略切回 `random` 可以继续在兼容版本读取已发出的号。号段和雪花窗口允许跳号。运行与验收边界见[商城订单发号交付记录](../docs/delivery/order-number-generators/DELIVERY_STATUS.md)。
+
 ## Phase 7 营销滚动发布约束
 
 源码新增 V42 候选有效窗口索引与 V43 活动券额度预留，已在隔离 MySQL 验证；现有运行容器未由本任务更新。`COMMERCE_MARKETING_COUPON_ENABLED` 默认 false，OLD/NEW 并存时保持关闭。全节点升级后才启用并发布新券活动。回退旧应用前先暂停新券活动、停止新券流量并处理在途报价/订单与 HELD 券预留，保留扩展 schema；已发券不能靠镜像回滚撤销。详细顺序和实际二进制矩阵见 `../docs/evidence/phase7-marketing-production/07-deployment-order.md`。

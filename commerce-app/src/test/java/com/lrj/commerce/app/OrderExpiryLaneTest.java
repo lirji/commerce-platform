@@ -188,7 +188,8 @@ class OrderExpiryLaneTest {
 				context.getBean(com.lrj.commerce.benefit.entitlement.api.EntitlementApi.class),
 				context.getBean(com.lrj.commerce.campaign.execution.api.CampaignExecutionApi.class),
 				context.getBean(com.lrj.commerce.member.points.spend.api.PointsSpendApi.class),
-				context.getBean(org.springframework.transaction.PlatformTransactionManager.class), new WorkLanes());
+				context.getBean(org.springframework.transaction.PlatformTransactionManager.class), new WorkLanes(),
+				context.getBean(com.lrj.commerce.ordering.order.application.number.OrderNumberGenerator.class));
 	}
 
 	private String insert(String tenant, String id, int expiredSecondsAgo) {

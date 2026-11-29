@@ -11,6 +11,7 @@ public final class BusinessNumber {
     public static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Shanghai");
     private static final DateTimeFormatter BUSINESS_DATE = DateTimeFormatter.ofPattern("uuMMdd", Locale.ROOT)
         .withZone(BUSINESS_ZONE);
+    private static final Pattern DISTRIBUTED_ORDER = Pattern.compile("COM-ORD-[0-9]{6}-(?:G[0-9]{10}|S[0-9]{19})");
 
     private BusinessNumber() {}
 
@@ -34,8 +35,26 @@ public final class BusinessNumber {
             + String.format(Locale.ROOT, "%010d", suffix);
     }
 
+    /** 号段订单与旧随机号使用独立命名空间，保留可读日期和四位数字尾号。 */
+    public static String segmentOrder(Instant createdAt, long sequence) {
+        return distributedOrder(createdAt, 'G', 10, sequence);
+    }
+
+    /** 雪花订单保留完整的 63 位正数编码，避免截断造成重号。 */
+    public static String snowflakeOrder(Instant createdAt, long sequence) {
+        return distributedOrder(createdAt, 'S', 19, sequence);
+    }
+
+    private static String distributedOrder(Instant createdAt, char strategy, int width, long sequence) {
+        String digits = Long.toString(sequence);
+        if (sequence < 0 || digits.length() > width) throw new IllegalArgumentException("订单序号超出编码范围");
+        return Type.ORDER.prefix + BUSINESS_DATE.format(createdAt) + "-" + strategy
+            + "0".repeat(width - digits.length()) + digits;
+    }
+
     /** 判断标识对应的查询索引，保留历史记录原号查找。 */
     public static boolean matches(Type type, String value) {
-        return value != null && type.pattern.matcher(value).matches();
+        return value != null && (type.pattern.matcher(value).matches()
+            || type == Type.ORDER && DISTRIBUTED_ORDER.matcher(value).matches());
     }
 }

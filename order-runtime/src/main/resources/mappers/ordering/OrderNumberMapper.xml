@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.lrj.commerce.ordering.order.infrastructure.persistence.OrderNumberMapper">
+  <insert id="initialize">
+    INSERT INTO order_number_allocation(namespace, next_value) VALUES (#{namespace}, 0)
+    ON DUPLICATE KEY UPDATE next_value = next_value
+  </insert>
+  <select id="lockNextValue" resultType="long">
+    SELECT next_value FROM order_number_allocation WHERE namespace = #{namespace} FOR UPDATE
+  </select>
+  <update id="advance">
+    UPDATE order_number_allocation SET next_value = #{nextValue} WHERE namespace = #{namespace}
+  </update>
+</mapper>

@@ -4,6 +4,7 @@ import com.lrj.commerce.runtime.api.validation.ListFilter;
 import com.lrj.commerce.ordering.order.infrastructure.persistence.OrderMapper;
 import com.lrj.commerce.ordering.address.infrastructure.security.AddressCipher;
 import com.lrj.commerce.ordering.order.api.OrderApi;
+import com.lrj.commerce.ordering.order.application.number.OrderNumberGenerator;
 import com.lrj.commerce.order.api.*;
 import com.lrj.commerce.order.domain.OrderLifecycle;
 import com.lrj.commerce.trade.api.QuoteApi;
@@ -11,7 +12,6 @@ import com.lrj.commerce.inventory.api.InventoryApi;
 import com.lrj.commerce.member.profile.api.MemberApi;
 import com.lrj.commerce.store.management.api.StoreApi;
 import com.lrj.commerce.kernel.BusinessNumber;
-import com.lrj.commerce.runtime.identity.BusinessNumberWriter;
 import com.lrj.commerce.kernel.*;
 import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
@@ -36,6 +36,7 @@ import com.lrj.commerce.runtime.work.WorkLanes;
 @Service
 public class OrderService implements OrderApi {
 	private static final int ORDER_NUMBER_ATTEMPTS = 4;
+	private static final String CREATE_OPERATION = "order.create";
 	/** 仅隔离压测按需启用；不把订单、会员或租户标识写入性能日志。 */
 	@org.springframework.beans.factory.annotation.Value("${commerce.marketing.profiling-enabled:false}")
 	private boolean profilingEnabled;
@@ -74,6 +75,8 @@ public class OrderService implements OrderApi {
 
 	private final Clock clock;
 
+	private final OrderNumberGenerator orderNumbers;
+
 	private final org.springframework.transaction.support.TransactionTemplate tx;
 
 	private final TenantRotation expiry;
@@ -92,7 +95,8 @@ public class OrderService implements OrderApi {
 			com.lrj.commerce.benefit.entitlement.api.EntitlementApi entitlements,
 			com.lrj.commerce.campaign.execution.api.CampaignExecutionApi executions,
 			com.lrj.commerce.member.points.spend.api.PointsSpendApi points,
-			org.springframework.transaction.PlatformTransactionManager manager, WorkLanes lanes) {
+			org.springframework.transaction.PlatformTransactionManager manager, WorkLanes lanes,
+			OrderNumberGenerator orderNumbers) {
 		this.points = points;
 		this.entitlements = entitlements;
 		this.executions = executions;
@@ -111,6 +115,7 @@ public class OrderService implements OrderApi {
 		this.outbox = outbox;
 		this.addresses = addresses;
 		this.clock = clock;
+		this.orderNumbers = orderNumbers;
 	}
 
 	/** 订单编号由服务端生成，失败预占会回滚报价消费，允许重试原命令。 */
@@ -120,7 +125,18 @@ public class OrderService implements OrderApi {
 		Inputs.text(input.address().recipient(), 128);
 		Inputs.text(input.address().phone(), 32);
 		Inputs.text(input.address().detail(), 512);
-		return commands.run(actor, "order.create", key, input, View.class, () -> {
+		Identifiers.require(key);
+		// 冷启动或缓冲耗尽时可能访问发号库，领号在订单事务外完成，避免嵌套占用数据库连接。
+		var issuedAt = orderNumbers.legacy() ? null : clock.instant().truncatedTo(ChronoUnit.MILLIS);
+		String issuedNumber;
+		try {
+			issuedNumber = issuedAt == null ? null : orderNumbers.next(issuedAt);
+		} catch (DomainException unavailable) {
+			var receipt = commands.completedReceipt(actor, CREATE_OPERATION, key, input, View.class);
+			if (receipt != null) return receipt;
+			throw unavailable;
+		}
+		return commands.run(actor, CREATE_OPERATION, key, input, View.class, () -> {
 			var member = members.current(actor);
 			members.requireActive(actor, member.memberId());
 			String id = UUID.randomUUID().toString();
@@ -156,21 +172,23 @@ public class OrderService implements OrderApi {
 				lifecycle = lifecycle.apply(OrderEvent.PAYMENT_CONFIRMED);
 				settle(actor.tenantId(), id, member.memberId(), true);
 			}
-			var now = clock.instant().truncatedTo(ChronoUnit.MILLIS);
+			var now = issuedAt == null ? clock.instant().truncatedTo(ChronoUnit.MILLIS) : issuedAt;
 			var encrypted = addresses.encrypt(actor.tenantId(), id, input.address());
 			var items = JsonCodec.write(quote.items());
 			View view = null;
-			for (int attempt = 0; attempt < ORDER_NUMBER_ATTEMPTS; attempt++) {
+			int attempts = issuedNumber == null ? ORDER_NUMBER_ATTEMPTS : 1;
+			for (int attempt = 0; attempt < attempts; attempt++) {
+				String businessNo = issuedNumber == null ? orderNumbers.next(now) : issuedNumber;
 				var candidate = new View(id, member.memberId(), quote.storeId(), quote.merchantId(), quote.quoteId(),
 						quote.payable(), lifecycle.state().name(), free ? "NO_PAYMENT_REQUIRED" : "CHANNEL_REQUIRED",
-						lifecycle.version(), now, now.plusSeconds(900), quote.items(), quote.channel(), BusinessNumberWriter.next(BusinessNumber.Type.ORDER, now));
+						lifecycle.version(), now, now.plusSeconds(900), quote.items(), quote.channel(), businessNo);
 				try {
 					mapper.insert(actor.tenantId(), candidate, items, encrypted);
 					view = candidate;
 					break;
 				} catch (org.springframework.dao.DuplicateKeyException duplicate) {
 					// 仅重试展示号碰撞，将同报价冲突交由既有业务约束处理。
-					if (attempt == ORDER_NUMBER_ATTEMPTS - 1
+					if (attempt == attempts - 1
 							|| mapper.lockOrderIdByNumber(candidate.businessNo()) == null) {
 						throw duplicate;
 					}

@@ -1,5 +1,11 @@
 # Codex Progress
 
+<!-- order-number-generators:start -->
+## 商城订单分布式发号
+
+- 雪花和号段已接入下单，MySQL 并发、故障注入及 HTTP 下单定向回归通过。[方案与交付状态](docs/delivery/order-number-generators/DELIVERY_STATUS.md) 为恢复入口，Git 与完整回归回执保存在 `.local/order-number-generators/`。
+<!-- order-number-generators:end -->
+
 <!-- merchant-workbench:start -->
 ## 商家后台体验改造
 
