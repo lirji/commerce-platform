@@ -528,6 +528,7 @@ export function App() {
           ? "dashboard"
           : "shop");
   const store = locationState.store;
+  const authorizedStore = stores.data?.find((item) => item.storeId === store);
   const presentation = admin ? workspaceKind(page) : undefined;
   const activeGroup = groups.find((group) =>
     group.children.some(([key]) => key === page),
@@ -565,31 +566,29 @@ export function App() {
           icon: <Icon name="platform" />,
         },
       ]
-    : operator
-      ? [{ key: "skus", label: "授权商品经营", icon: <Icon name="catalog" /> }]
-      : admin
-        ? [
-            {
-              key: "dashboard",
-              label: "经营总览",
-              icon: <Icon name="overview" />,
-            },
-            ...groups.map((g) => ({
-              key: g.key,
-              label: g.label,
-              icon: <Icon name={g.key as IconName} />,
-              children: g.children.map(([key, label]) => ({ key, label })),
-            })),
-          ]
-        : [
-            ["shop", "逛店铺"],
-            ["orders", "我的订单"],
-            ["coupons", "优惠券"],
-            ["benefits", "我的权益"],
-            ["growth", "我的成长"],
-            ["aftersales", "售后"],
-            ["notifications", "消息"],
-          ].map(([key, label]) => ({ key, label }));
+    : admin
+      ? [
+          {
+            key: "dashboard",
+            label: "经营总览",
+            icon: <Icon name="overview" />,
+          },
+          ...groups.map((g) => ({
+            key: g.key,
+            label: g.label,
+            icon: <Icon name={g.key as IconName} />,
+            children: g.children.map(([key, label]) => ({ key, label })),
+          })),
+        ]
+      : [
+          ["shop", "逛店铺"],
+          ["orders", "我的订单"],
+          ["coupons", "优惠券"],
+          ["benefits", "我的权益"],
+          ["growth", "我的成长"],
+          ["aftersales", "售后"],
+          ["notifications", "消息"],
+        ].map(([key, label]) => ({ key, label }));
   let content;
   if (platform)
     content =
@@ -607,14 +606,44 @@ export function App() {
       ) : (
         <Alert type="warning" title="请从平台导航打开已授权功能" />
       );
+  else if (operator)
+    content =
+      page !== "skus" ? (
+        <Alert
+          type="info"
+          showIcon
+          title="请进入商家商品经营"
+          action={
+            <Button onClick={() => navigate("skus")}>进入商品经营</Button>
+          }
+        />
+      ) : (
+        <ProductOperations
+          key={store}
+          store={authorizedStore?.storeId ?? ""}
+          storeContext={authorizedStore}
+          merchant
+          merchantScope={
+            stores.loading
+              ? "loading"
+              : stores.error || !stores.data
+                ? "error"
+                : !stores.data.length
+                  ? "empty"
+                  : store && !authorizedStore
+                    ? "invalid"
+                    : undefined
+          }
+        />
+      );
   else if (admin && (page === "recovery" || page === "replay"))
     content = <RuntimeOperations mode={page} />;
-  else if (!operator && admin && page === "dashboard")
+  else if (admin && page === "dashboard")
     content = (
       <Dashboard
         key={store}
         store={store}
-        storeName={stores.data?.find((item) => item.storeId === store)?.name}
+        storeName={authorizedStore?.name}
         navigate={navigate}
         exceptions={<ExceptionQueues store={store} />}
       />
@@ -624,12 +653,9 @@ export function App() {
       <ProductOperations
         key={store}
         store={store}
-        storeContext={stores.data?.find((item) => item.storeId === store)}
-        merchant={operator}
+        storeContext={authorizedStore}
       />
     );
-  else if (operator)
-    content = <Alert type="warning" title="请从导航进入已授权的商品经营功能" />;
   else if (admin && page === "coupon-deliveries")
     content = <CouponDeliveries key={store} store={store} />;
   else if (page === "growth")
@@ -664,12 +690,18 @@ export function App() {
       <Alert type="warning" title="页面不存在，请从导航选择业务功能。" />
     );
   const shell = (
-    <Layout className={admin ? "app admin-app" : "app member-app"}>
+    <Layout
+      className={
+        operator
+          ? "app admin-app merchant-app"
+          : admin
+            ? "app admin-app"
+            : "app member-app"
+      }
+    >
       <WorkspaceSkipLink />
-      {admin && !compact && (
-        <WorkspaceSidebar
-          label={platform ? "平台工具" : operator ? "门店经营" : "运营管理"}
-        >
+      {admin && !operator && !compact && (
+        <WorkspaceSidebar label={platform ? "平台工具" : "运营管理"}>
           <Menu
             aria-label="经营导航"
             mode="inline"
@@ -681,7 +713,7 @@ export function App() {
           />
         </WorkspaceSidebar>
       )}
-      {admin && compact && (
+      {admin && !operator && compact && (
         <RecordModal
           title="经营导航"
           expandable={false}
@@ -702,20 +734,24 @@ export function App() {
       )}
       <Layout>
         <Layout.Header className="topbar">
-          {admin && compact && (
+          {admin && !operator && compact && (
             <Button aria-label="打开经营导航" onClick={() => setMenuOpen(true)}>
               菜单
             </Button>
           )}
-          {admin && (
+          {operator && (
+            <div className="brand merchant-brand">
+              <span className="brand-mark">
+                <Icon name="catalog" />
+              </span>
+              <span>
+                交易中心<span className="brand-sub">商家后台</span>
+              </span>
+            </div>
+          )}
+          {admin && !operator && (
             <WorkspaceLocation
-              group={
-                platform
-                  ? "平台工具"
-                  : operator
-                    ? "门店经营"
-                    : activeGroup?.label
-              }
+              group={platform ? "平台工具" : activeGroup?.label}
               page={
                 platform
                   ? categoryWorkspace
@@ -723,11 +759,9 @@ export function App() {
                     : auditWorkspace
                       ? "操作日志"
                       : "运行健康"
-                  : operator && page === "skus"
-                    ? "授权商品经营"
-                    : page === "dashboard"
-                      ? "经营总览"
-                      : (activeMenuPage?.[1] ?? "工作区")
+                  : page === "dashboard"
+                    ? "经营总览"
+                    : (activeMenuPage?.[1] ?? "工作区")
               }
             />
           )}
@@ -755,27 +789,29 @@ export function App() {
               <span>日常好物</span>
             </div>
           )}
-          {!platform && page !== "orders" && (
+          {!platform && (operator || page !== "orders") && (
             <Space className="store-context">
               {admin && <span className="context-label">店铺</span>}
               <Select
                 aria-label="当前店铺"
                 showSearch={admin ? { optionFilterProp: "label" } : false}
-                value={store || undefined}
-                placeholder={admin ? "选择店铺" : "切换店铺"}
+                value={operator ? authorizedStore?.storeId : store || undefined}
+                placeholder={
+                  operator ? "选择授权门店" : admin ? "选择店铺" : "切换店铺"
+                }
                 className={admin ? "workspace-store-select" : undefined}
                 style={admin ? undefined : { width: compact ? 170 : 200 }}
                 options={stores.data?.map((s) => ({
                   value: s.storeId,
                   label: s.name,
                 }))}
-                onChange={(v) => navigate(page, v)}
+                onChange={(v) => navigate(operator ? "skus" : page, v)}
                 loading={stores.loading}
               />
               {sandboxBadge}
             </Space>
           )}
-          {page === "orders" && sandboxBadge}
+          {!operator && page === "orders" && sandboxBadge}
           <Space className="account-context">
             <Avatar
               size="small"

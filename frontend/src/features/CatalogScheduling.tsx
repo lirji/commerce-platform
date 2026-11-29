@@ -1,10 +1,19 @@
-import { Table } from "../shared/BusinessTable";
+import { BusinessId, Table } from "../shared/BusinessTable";
 import { useListFilters } from "../shared/listFilters";
 import { CursorBack } from "../shared/pagination";
 import { useCursorState } from "../shared/routeState";
 import { PagerActions } from "../shared/interactions";
 import { RecordModal, RowActions } from "../shared/interactions";
-import { Alert, Button, Card, Input, Space, Typography } from "antd";
+import {
+  Alert,
+  Button,
+  Card,
+  Grid,
+  Input,
+  Space,
+  Typography,
+  type TableColumnsType,
+} from "antd";
 import { useState } from "react";
 import { encode, useCommand, useResource } from "../shared/api";
 import {
@@ -174,7 +183,29 @@ export function BatchCatalogAction({
   );
 }
 /** 计划和逐项回执独立展示，不将受理误显示成调价成功。 */
-export function CatalogJobs({ store }: { store: string }) {
+const planTimestamp = new Intl.DateTimeFormat("zh-CN", {
+  timeZone: "Asia/Shanghai",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hourCycle: "h23",
+});
+function formatPlanTime(value?: string) {
+  const stamp = Date.parse(value ?? "");
+  return Number.isFinite(stamp) ? planTimestamp.format(stamp) : "—";
+}
+
+export function CatalogJobs({
+  store,
+  onSelectSkus,
+}: {
+  store: string;
+  onSelectSkus?: () => void;
+}) {
+  const narrow = Grid.useBreakpoint().md === false;
   const [after, setAfter] = useCursorState("CatalogScheduling.after", "");
   const [selected, setSelected] = useState<Job>();
   const filters = useListFilters(
@@ -195,11 +226,112 @@ export function CatalogJobs({ store }: { store: string }) {
     jobs.refresh();
     receipts.refresh();
   };
+  const rowActions: TableColumnsType<Job>[number] = {
+    title: "操作",
+    className: "row-actions-cell",
+    ...(onSelectSkus && { width: 174, fixed: narrow ? undefined : "right" }),
+    render: (_, r) => (
+      <RowActions>
+        <Button type="link" onClick={() => setSelected(r)}>
+          逐项回执
+        </Button>
+        {["SCHEDULED", "RUNNING", "ISOLATED"].includes(r.status) && (
+          <CommandModal
+            title="取消计划"
+            buttonType="link"
+            path={`/operations/catalog-jobs/${encode(r.definition.jobId)}/control`}
+            fields={[{ name: "reason", label: "取消原因" }]}
+            build={(v) => ({
+              ...v,
+              storeId: store,
+              expectedVersion: r.version,
+              action: "CANCEL",
+            })}
+            onDone={refresh}
+          />
+        )}{" "}
+        {r.status === "ISOLATED" && (
+          <CommandModal
+            title="恢复计划"
+            buttonType="link"
+            path={`/operations/catalog-jobs/${encode(r.definition.jobId)}/control`}
+            fields={[{ name: "reason", label: "恢复原因" }]}
+            build={(v) => ({
+              ...v,
+              storeId: store,
+              expectedVersion: r.version,
+              action: "RETRY",
+            })}
+            onDone={refresh}
+          />
+        )}
+      </RowActions>
+    ),
+  };
+  const merchantColumns: TableColumnsType<Job> = [
+    {
+      title: "计划名称",
+      key: "name",
+      width: 106,
+      render: (_, r) => <strong>{r.definition.name}</strong>,
+    },
+    {
+      title: "计划编号",
+      key: "number",
+      width: 122,
+      render: (_, r) => (
+        <BusinessId value={r.businessNo ?? r.definition.jobId} />
+      ),
+    },
+    {
+      title: "经营动作",
+      key: "action",
+      width: 89,
+      render: (_, r) => actions[r.definition.action] ?? r.definition.action,
+    },
+    {
+      title: "状态",
+      dataIndex: "status",
+      width: 80,
+      render: (value: string) => <Status value={value} />,
+    },
+    {
+      title: "开始时间（北京时间）",
+      key: "startAt",
+      width: 158,
+      render: (_, r) => formatPlanTime(r.definition.runAt),
+    },
+    {
+      title: "截止时间（北京时间）",
+      key: "deadline",
+      width: 158,
+      render: (_, r) => formatPlanTime(r.definition.deadline),
+    },
+    {
+      title: "计划项",
+      key: "targets",
+      width: 67,
+      align: "right",
+      render: (_, r) => r.definition.targets.length,
+    },
+    { title: "已处理", dataIndex: "processed", width: 67, align: "right" },
+    { title: "成功项", dataIndex: "succeeded", width: 67, align: "right" },
+    { title: "冲突项", dataIndex: "conflicted", width: 67, align: "right" },
+    {
+      title: "失败编码",
+      dataIndex: "errorCode",
+      width: 112,
+      render: (code?: string) => code ?? "—",
+    },
+    { title: "重试次数", dataIndex: "attempts", width: 84, align: "right" },
+    rowActions,
+  ];
   return (
     <Card
+      className={onSelectSkus ? "merchant-plan-panel" : undefined}
       title="批量与定时计划"
       extra={
-        <Space>
+        <Space wrap={!!onSelectSkus}>
           <Button onClick={refresh}>刷新计划</Button>
           <Button
             loading={command.busy}
@@ -212,14 +344,21 @@ export function CatalogJobs({ store }: { store: string }) {
                 refresh();
             }}
           >
-            推进一批
+            {onSelectSkus ? "处理到期计划" : "推进一批"}
           </Button>
         </Space>
       }
     >
       <Alert
         type="info"
-        title="从「销售规格与上下架」勾选商品后创建计划"
+        title={
+          onSelectSkus
+            ? "在销售规格中勾选商品，再创建批量计划"
+            : "从「销售规格与上下架」勾选商品后创建计划"
+        }
+        action={
+          onSelectSkus && <Button onClick={onSelectSkus}>选择销售规格</Button>
+        }
         description="任务保留创建人的经营权限边界。撤权或临时失败会退避重试，连续5次失败后隔离；取消仅停止尚未执行的项目。"
       />
       {filters.toolbar}
@@ -229,94 +368,58 @@ export function CatalogJobs({ store }: { store: string }) {
         dataSource={jobs.data}
         pagination={false}
         loading={jobs.loading}
-        scroll={{ x: 1050 }}
-        columns={[
-          {
-            title: "计划",
-            render: (_, r) => (
-              <>
-                {r.definition.name}
-                <br />
-                <Typography.Text copyable>
-                  {r.businessNo ?? r.definition.jobId}
-                </Typography.Text>
-                <br />
-                <Typography.Text type="secondary">
-                  {actions[r.definition.action]}
-                </Typography.Text>
-              </>
-            ),
-          },
-          {
-            title: "开始 / 截止",
-            render: (_, r) => (
-              <>
-                {time(r.definition.runAt)}
-                <br />
-                {time(r.definition.deadline)}
-              </>
-            ),
-          },
-          {
-            title: "状态",
-            render: (_, r) => (
-              <>
-                <Status value={r.status} />
-                {r.errorCode && (
-                  <div>
-                    {r.errorCode} · 重试 {r.attempts}/5
-                  </div>
-                )}
-              </>
-            ),
-          },
-          {
-            title: "执行进度",
-            render: (_, r) =>
-              `${r.processed}/${r.definition.targets.length} · 成功 ${r.succeeded} · 冲突 ${r.conflicted}`,
-          },
-          {
-            title: "操作",
-            className: "row-actions-cell",
-            render: (_, r) => (
-              <RowActions>
-                <Button type="link" onClick={() => setSelected(r)}>
-                  逐项回执
-                </Button>
-                {["SCHEDULED", "RUNNING", "ISOLATED"].includes(r.status) && (
-                  <CommandModal
-                    title="取消计划"
-                    buttonType="link"
-                    path={`/operations/catalog-jobs/${encode(r.definition.jobId)}/control`}
-                    fields={[{ name: "reason", label: "取消原因" }]}
-                    build={(v) => ({
-                      ...v,
-                      storeId: store,
-                      expectedVersion: r.version,
-                      action: "CANCEL",
-                    })}
-                    onDone={refresh}
-                  />
-                )}{" "}
-                {r.status === "ISOLATED" && (
-                  <CommandModal
-                    title="恢复计划"
-                    buttonType="link"
-                    path={`/operations/catalog-jobs/${encode(r.definition.jobId)}/control`}
-                    fields={[{ name: "reason", label: "恢复原因" }]}
-                    build={(v) => ({
-                      ...v,
-                      storeId: store,
-                      expectedVersion: r.version,
-                      action: "RETRY",
-                    })}
-                    onDone={refresh}
-                  />
-                )}
-              </RowActions>
-            ),
-          },
-        ]}
+        scroll={{ x: onSelectSkus ? 1351 : 1050 }}
+        columns={
+          onSelectSkus
+            ? merchantColumns
+            : [
+                {
+                  title: "计划",
+                  render: (_, r) => (
+                    <>
+                      {r.definition.name}
+                      <br />
+                      <Typography.Text copyable>
+                        {r.businessNo ?? r.definition.jobId}
+                      </Typography.Text>
+                      <br />
+                      <Typography.Text type="secondary">
+                        {actions[r.definition.action]}
+                      </Typography.Text>
+                    </>
+                  ),
+                },
+                {
+                  title: "开始 / 截止",
+                  render: (_, r) => (
+                    <>
+                      {time(r.definition.runAt)}
+                      <br />
+                      {time(r.definition.deadline)}
+                    </>
+                  ),
+                },
+                {
+                  title: "状态",
+                  render: (_, r) => (
+                    <>
+                      <Status value={r.status} />
+                      {r.errorCode && (
+                        <div>
+                          {r.errorCode} · 重试 {r.attempts}/5
+                        </div>
+                      )}
+                    </>
+                  ),
+                },
+                {
+                  title: "执行进度",
+                  render: (_, r) =>
+                    `${r.processed}/${r.definition.targets.length} · 成功 ${r.succeeded} · 冲突 ${r.conflicted}`,
+                },
+                rowActions,
+              ]
+        }
       />
       <PagerActions>
         <CursorBack
@@ -353,6 +456,7 @@ export function CatalogJobs({ store }: { store: string }) {
           dataSource={receipts.data}
           loading={receipts.loading}
           pagination={false}
+          scroll={onSelectSkus ? { x: 690 } : undefined}
           columns={[
             { title: "规格", dataIndex: "skuId" },
             {
@@ -360,11 +464,22 @@ export function CatalogJobs({ store }: { store: string }) {
               dataIndex: "status",
               render: (v) => <Status value={v} />,
             },
-            {
-              title: "预期 / 实际版本",
-              render: (_, r) =>
-                `${r.expectedRevision} / ${r.actualRevision ?? "缺失"}`,
-            },
+            ...(onSelectSkus
+              ? [
+                  { title: "预期版本", dataIndex: "expectedRevision" },
+                  {
+                    title: "实际版本",
+                    dataIndex: "actualRevision",
+                    render: (value?: number) => value ?? "—",
+                  },
+                ]
+              : [
+                  {
+                    title: "预期 / 实际版本",
+                    render: (_: unknown, r: Receipt) =>
+                      `${r.expectedRevision} / ${r.actualRevision ?? "缺失"}`,
+                  },
+                ]),
             {
               title: "原因",
               dataIndex: "reason",
@@ -375,7 +490,11 @@ export function CatalogJobs({ store }: { store: string }) {
                   SKU_MISSING: "商品不存在",
                 })[v as string] ?? v,
             },
-            { title: "执行时间", dataIndex: "processedAt", render: time },
+            {
+              title: onSelectSkus ? "执行时间（北京时间）" : "执行时间",
+              dataIndex: "processedAt",
+              render: onSelectSkus ? formatPlanTime : time,
+            },
           ]}
         />
       </RecordModal>

@@ -1,0 +1,127 @@
+/* 商家只有一处商品工作区，使用页签与授权门店切换承接日常任务。 */
+.merchant-app {
+  --merchant-content-width: 1520px;
+}
+
+.merchant-app .topbar {
+  padding-inline: max(
+    var(--workspace-inset),
+    calc((100% - var(--merchant-content-width)) / 2 + var(--workspace-inset))
+  );
+}
+
+.merchant-app .merchant-brand {
+  margin-inline-end: auto;
+  min-width: 0;
+  color: var(--ink);
+}
+
+.merchant-brand .brand-sub {
+  margin-inline-start: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.merchant-app .workspace {
+  max-width: var(--merchant-content-width);
+}
+
+.merchant-app .design-store-scope {
+  margin-block-end: 0;
+  padding: 16px 20px;
+}
+
+.merchant-app .design-store-name {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.merchant-app .design-store-name .merchant-page-title {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--ink);
+  font-size: 25px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.merchant-app .design-store-scope dl {
+  column-gap: 16px;
+}
+
+.merchant-app .merchant-catalog-tabs > .ant-tabs-nav {
+  margin-block: 4px 12px;
+}
+
+.merchant-app .merchant-catalog-tabs > .ant-tabs-nav .ant-tabs-nav-list {
+  gap: 0;
+}
+
+.merchant-app .merchant-catalog-tabs > .ant-tabs-nav .ant-tabs-tab {
+  margin-inline-start: 0;
+  padding: 12px 14px;
+}
+
+.merchant-app
+  .catalog-filters
+  .ant-form-item:first-child
+  .ant-input-affix-wrapper {
+  width: clamp(184px, 24vw, 318px);
+}
+
+.merchant-app .merchant-list-actions {
+  margin-inline-start: auto;
+}
+
+.merchant-app .merchant-plan-panel .ant-alert {
+  margin-block-end: 12px;
+  border-color: var(--line);
+  background: var(--raised);
+}
+
+.merchant-app .merchant-plan-panel .ant-alert-title {
+  margin-block-end: 4px;
+}
+
+.merchant-app .merchant-plan-panel > .ant-card-body {
+  padding: 12px;
+}
+
+@media (max-width: 767px) {
+  .merchant-app .topbar .merchant-brand {
+    flex: 1 1 auto;
+  }
+
+  .merchant-app .topbar .store-context {
+    flex-basis: 100%;
+    order: 2;
+  }
+
+  .merchant-app .topbar .workspace-store-select {
+    width: min(218px, 64vw);
+  }
+
+  .merchant-app .design-store-scope {
+    gap: 8px 12px;
+    padding: 12px;
+  }
+
+  .merchant-app .design-store-name .merchant-page-title {
+    font-size: 22px;
+  }
+
+  .merchant-app .merchant-catalog-tabs > .ant-tabs-nav .ant-tabs-tab {
+    padding-inline: 5px;
+  }
+
+  .merchant-app .merchant-plan-panel .ant-alert {
+    flex-wrap: wrap;
+  }
+
+  .merchant-app .merchant-plan-panel .ant-alert-actions {
+    margin-inline-start: 0;
+  }
+}

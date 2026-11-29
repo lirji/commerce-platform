@@ -17,6 +17,7 @@ import {
   Grid,
   Segmented,
   Space,
+  Spin,
   Tabs,
   Typography,
 } from "antd";
@@ -93,14 +94,17 @@ export function ProductOperations({
   embedded = false,
   storeContext,
   merchant = false,
+  merchantScope,
 }: {
   store: string;
   embedded?: boolean;
   storeContext?: Store;
   merchant?: boolean;
+  merchantScope?: "loading" | "error" | "empty" | "invalid";
 }) {
   const compact = Grid.useBreakpoint().md === false;
   const [tab, setTab] = useRouteState("tab", "sku");
+  const [jobsRevision, setJobsRevision] = useState(0);
   const [batch, setBatch] = useState<Sku[]>([]);
   const [channelSku, setChannelSku] = useState<Sku>();
   const [productAfter, setProductAfter] = useCursorState("productAfter", "");
@@ -154,25 +158,55 @@ export function ProductOperations({
     setBatch([]);
     setSkuAfter(cursor);
   };
-  if (!store) return <Alert type="info" title="请先选择有经营权限的门店" />;
+  if (!store) {
+    if (merchantScope === "loading") {
+      return (
+        <div className="page-loading" role="status">
+          <Spin description="正在读取授权门店" />
+        </div>
+      );
+    }
+    if (merchantScope === "error") return null;
+    return (
+      <Alert
+        type={merchantScope === "invalid" ? "warning" : "info"}
+        showIcon
+        title={
+          merchantScope === "empty"
+            ? "当前账号暂无可经营门店"
+            : merchantScope === "invalid"
+              ? "链接中的门店超出授权范围，请从顶栏选择授权门店"
+              : "请先选择有经营权限的门店"
+        }
+      />
+    );
+  }
+  const createProduct = (
+    <CommandModal
+      title="创建商品"
+      path="/operations/products"
+      fields={[{ name: "productId", label: "商品标识" }, ...metadata]}
+      build={(v) => ({ ...v, storeId: store })}
+      onDone={refresh}
+    />
+  );
   return (
     <Workbench className="catalog-workspace">
-      {!embedded && (
+      {!embedded && !merchant && (
         <PageHead
           eyebrow="商品与门店"
           title="商品经营"
-          description={
-            merchant
-              ? "管理授权门店的销售规格、价格和上下架计划。"
-              : "维护门店商品资料、销售规格与上下架计划。"
-          }
+          description="维护门店商品资料、销售规格与上下架计划。"
         />
       )}
       <section className="design-store-scope" aria-label="商品经营范围">
-        <div className="design-store-symbol">
-          <Icon name="catalog" />
-        </div>
+        {!merchant && (
+          <div className="design-store-symbol">
+            <Icon name="catalog" />
+          </div>
+        )}
         <div className="design-store-name">
+          {merchant && <h1 className="merchant-page-title">商品经营</h1>}
           <span>
             {merchant
               ? "当前授权门店"
@@ -203,12 +237,13 @@ export function ProductOperations({
         )}
       </section>
       <Tabs
+        className={merchant ? "merchant-catalog-tabs" : undefined}
         activeKey={tab}
         onChange={setTab}
         items={[
           {
             key: "sku",
-            label: "销售规格与上下架",
+            label: merchant ? "销售规格" : "销售规格与上下架",
             children: (
               <ListPanel
                 toolbar={
@@ -264,7 +299,14 @@ export function ProductOperations({
                     <BatchCatalogAction
                       store={store}
                       rows={batch}
-                      onDone={refresh}
+                      onDone={() => {
+                        refresh();
+                        if (merchant) {
+                          // 已经访问过的计划页签会保留挂载，提交成功后应重新读取。
+                          setJobsRevision((previous) => previous + 1);
+                          setTab("jobs");
+                        }
+                      }}
                     />
                   }
                   selectedUnit="个规格"
@@ -427,7 +469,7 @@ export function ProductOperations({
           },
           {
             key: "product",
-            label: "商品资料（SPU）",
+            label: merchant ? "商品资料" : "商品资料（SPU）",
             children: (
               <ListPanel
                 toolbar={
@@ -437,16 +479,19 @@ export function ProductOperations({
                       error={products.error}
                       onRetry={products.refresh}
                     />
-                    <CommandModal
-                      title="创建商品"
-                      path="/operations/products"
-                      fields={[
-                        { name: "productId", label: "商品标识" },
-                        ...metadata,
-                      ]}
-                      build={(v) => ({ ...v, storeId: store })}
-                      onDone={refresh}
-                    />
+                    {merchant ? (
+                      <Space wrap className="merchant-list-actions">
+                        {createProduct}
+                        <Button
+                          loading={products.loading}
+                          onClick={products.refresh}
+                        >
+                          刷新商品
+                        </Button>
+                      </Space>
+                    ) : (
+                      createProduct
+                    )}
                   </>
                 }
                 pageSize={productFilters.limit}
@@ -513,8 +558,14 @@ export function ProductOperations({
           },
           {
             key: "jobs",
-            label: "批量定时计划",
-            children: <CatalogJobs store={store} />,
+            label: merchant ? "批量计划" : "批量定时计划",
+            children: (
+              <CatalogJobs
+                key={jobsRevision}
+                store={store}
+                onSelectSkus={merchant ? () => setTab("sku") : undefined}
+              />
+            ),
           },
           {
             key: "structure",
