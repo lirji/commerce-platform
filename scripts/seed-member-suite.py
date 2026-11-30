@@ -3,6 +3,7 @@
 
 from pathlib import Path
 import datetime, hashlib, json, os, secrets, shlex, subprocess, sys, urllib.request, urllib.error, uuid
+from seed_store_opening import ensure_demo_store
 
 root = Path(__file__).resolve().parents[1]
 env = {}
@@ -50,11 +51,10 @@ else:
         "storeId": "brand-store",
         "seedAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
     }
-    fd = os.open(path, os.O_CREAT | os.O_TRUNC | os.O_WRONLY, 0o600)
-    with os.fdopen(fd, "w") as f:
-        json.dump(access, f, indent=2)
-if "dashboardToken" not in access:
-    access["dashboardToken"] = secrets.token_hex(32)
+new_fields = [field for field in ("dashboardToken", "reviewerToken") if field not in access]
+if new_fields:
+    for field in new_fields:
+        access[field] = secrets.token_hex(32)
     fd = os.open(path, os.O_CREAT | os.O_TRUNC | os.O_WRONLY, 0o600)
     with os.fdopen(fd, "w") as f:
         json.dump(access, f, indent=2)
@@ -62,6 +62,7 @@ if "dashboardToken" not in access:
 sql = ""
 for field, actor, role in [
     ("adminToken", "ops-admin", "ADMIN"),
+    ("reviewerToken", "ops-store-reviewer", "ADMIN"),
     ("memberToken", "ops-buyer", "MEMBER"),
     ("operatorToken", "ops-clerk", "OPERATOR"),
     ("checkoutToken", "points-buyer", "MEMBER"),
@@ -132,10 +133,9 @@ def publish(kind, id):
 
 
 post("/admin/merchants", {"merchantId": "brand", "name": "日常品牌"})
-post(
-    "/admin/stores",
-    {"storeId": "brand-store", "merchantId": "brand", "name": "品牌直营旗舰店"},
-)
+ensure_demo_store(base, access, "brand-store", "brand", "品牌直营旗舰店")
+# 保留旧版创建门店占用的命令序号。
+sequence += 1
 post(
     "/admin/members",
     {

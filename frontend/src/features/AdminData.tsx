@@ -24,9 +24,12 @@ import { Alert, Button, Grid, Space, Spin, Tag, Typography } from "antd";
 import {
   OpeningCategoryField,
   openingProfile,
+  openingStoreNumber,
+  OpeningMerchantField,
   PENDING_OPEN,
   STORE_OPENINGS,
   StoreOpeningActions,
+  StoreReviewQueue,
 } from "./StoreOpening";
 import { MemberActions } from "./MemberActions";
 import { LegacyJourneyHistory } from "./LegacyJourneyHistory";
@@ -102,7 +105,7 @@ export const specs: Record<string, Spec> = {
   "store-grants": {
     title: "商家与门店经营授权",
     description:
-      "仅向已有运营身份授予商品经营权。商家授权包含其未来新增门店；不授予会员库、资金、订单或平台发布权限。",
+      "分别授予商品经营与商家开店申请权限。商家范围的商品授权包含其未来新增门店。",
     path: "/admin/store-grants",
     id: "grantId",
     fields: [
@@ -118,14 +121,24 @@ export const specs: Record<string, Spec> = {
         ],
       },
       id("resourceId", "门店或商家标识"),
+      {
+        name: "permission",
+        label: "授权能力",
+        type: "select",
+        initial: "CATALOG",
+        options: [
+          { label: "商品经营", value: "CATALOG" },
+          { label: "开店申请（商家范围）", value: "STORE_OPENING" },
+        ],
+      },
       { name: "reason", label: "授权原因" },
     ],
-    build: (v) => ({ ...v, permission: "CATALOG" }),
     columns: [
       ["actorId", "运营主体"],
       ["grantId", "授权编号"],
       ["resourceType", "范围"],
       ["resourceId", "资源"],
+      ["permission", "授权能力"],
       ["active", "授权状态"],
       ["version", "版本"],
       ["reason", "原因"],
@@ -737,17 +750,21 @@ export function AdminData({
               <CommandModal
                 title="新建店铺"
                 path={STORE_OPENINGS}
-                fields={[
-                  id("storeId", "店铺编号"),
-                  id("merchantId", "所属商家编号"),
-                  ...openingProfile,
-                ]}
+                fields={[openingStoreNumber, ...openingProfile]}
+                build={(values) => ({
+                  ...values,
+                  storeId:
+                    typeof values.storeId === "string"
+                      ? values.storeId.trim() || undefined
+                      : undefined,
+                })}
                 submitLabel="保存开店草稿"
                 onDone={(result) => {
                   setNewOpening((result as { storeId: string }).storeId);
                   refresh();
                 }}
               >
+                <OpeningMerchantField />
                 <OpeningCategoryField />
                 <Typography.Paragraph>
                   保存草稿后可补充资料和审核记录，再确认开店。
@@ -808,6 +825,7 @@ export function AdminData({
           </>
         }
       />
+      {storeDirectory && <StoreReviewQueue />}
       {storeDirectory && newOpening && (
         <Alert
           type="success"

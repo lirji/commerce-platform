@@ -7,6 +7,9 @@ import java.util.List;
 /** Store边界只暴露不可变业务投影，表由本模块独占。 */
 public interface StoreApi {
 
+	/** 门店销售状态的持久化代码。 */
+	enum Status { PENDING_OPEN, ACTIVE, FROZEN }
+
 	record Create(String storeId, String merchantId, String name) {
 	}
 

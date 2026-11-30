@@ -1,34 +1,35 @@
 # 商城店铺开通与经营就绪
 
-## 对标与本期范围
+## 适用角色
 
-淘宝的开店认证把主体核验纳入开店流程。京麦把公司、品牌及行业资质、费用查询和入驻进度作为独立事项。京东的供销平台区分旗舰店、专卖店、专营店等经营类型。商城据此把经营主体、资质记录、店铺启用和经营就绪分别管理。 [淘宝开店认证授权说明](https://terms.alicdn.com/legal-agreement/terms/suit_bu1_taobao/suit_bu1_taobao202203241732_90379.html) · [京麦开店指南](https://jm.jd.com/mobile/merchant_guide.html) · [京东供销平台](https://gxpt-front-pro.pf.jd.com/)
-
-首批支持已有商家下由运营办理开店，记录申报主体类型（个人、个体工商户、企业）、店铺名称和一个主营经营类目。经营类目在平台两级字典中选择。审核在有权受理的现有流程完成，开店仅存审核记录编号。品牌型店铺需另签经营类型、品牌及授权链规则后再开放。交易和营销接入另有门禁，商城启用店铺不会自动开通外部渠道或试点结算。
-
-## 技术与影响
-
-| 已核对的未知项 | 取舍 |
-| --- | --- |
-| 草稿能否误入买家或运营门店选择器 | 在店铺权威记录新增待开店状态。店铺目录管理页可检索待开店记录，公开目录和经营范围查询排除草稿，现有成交前置校验继续只允许可用店铺。 |
-| 支持独立入驻申请系统还是留在商城 | 当前由既有开店运营岗操作，复用店铺模块、MySQL、Flyway、已有命令收据和审计。身份校验、资质原件与外部平台授权继续由其权威系统管理。 |
-| 中断、并发和存量兼容 | 草稿保存后可按业务编号恢复。改资料、确认开店均校验版本，启用与收据同事务。兼容旧直建 API 和历史单据，网页走开店流程。 |
+已有商家的运营身份取得商家级 `STORE_OPENING` 专项授权后，可在商家后台发起和跟进申请。运营也可从「店铺管理」或中央「商家与门店」代办。本轮提交人以外的授权运营人员进行审核。品牌及真实渠道的资质和协议按各权威流程办理。
 
 ## 操作和接口契约
 
-入口为店铺管理或中央「商家与门店」的门店目录。填写基础资料、选择经营类目后保存草稿，按待开店筛选可继续。确认时复核所属商家以及所选类目均可用。开店主体代码是 `PERSONAL`、`INDIVIDUAL` 或 `ENTERPRISE`。经营类目来自可维护的平台分类字典，开店记录同时保存代码及显示名称快照，历史手填资料可原样查看或在改草稿时改选标准类目。门店商品分类可关联同一平台字典。 [平台分类维护契约](PLATFORM_CATEGORIES.md)
+1. 创建草稿时选择所属商家、经营主体和平台末级经营类目。店铺编号留空时自动生成；具备开店权限而缺少商家目录权限的中央员工可填写已知商家编号。
+2. 提交当前版本并填写受控资料系统中的资质材料编号。审核人从队列核验材料，记录审核通过、退回补件或驳回。退回后可补正并再次提交，驳回保留终态和理由。
+3. 审核通过后确认开店。系统读取当前已批准的决定，并复核商家、类目和版本。可用店铺进入买家目录。开店资料和审计保留提交与决定轨迹。
+4. 在开店资料的「经营就绪检查」核对商品经营授权、上架规格、同一上架规格的可售库存、支付和签收实绩。沙箱实绩与真实渠道分开显示。中央授权与当前渠道联调另有权威核对入口。
 
 | HTTP | 请求与结果 |
 | --- | --- |
-| `GET /v1/admin/store-opening-categories` | 返回可选末级类目及完整路径，平台树最多三级。 |
-| `POST /v1/admin/store-openings` | `storeId, merchantId, name, subjectType, categoryCode` 保存为 `PENDING_OPEN`、版本 0。兼容旧客户端的 `category` 文本。 |
-| `GET /v1/admin/store-openings/{storeId}` | 返回草稿或已确认的资料、版本、审核记录引用及开店审计字段。 |
-| `POST /v1/admin/store-openings/{storeId}/revise` | `expectedVersion, name, subjectType, categoryCode` 补正待开店资料，版本加一。旧 `category` 文本仍可解析。 |
-| `POST /v1/admin/store-openings/{storeId}/open` | `expectedVersion, reviewReference` 将对应待开店版本变为 `ACTIVE`，保存操作主体及 UTC 时间，版本加一。 |
+| `GET /v1/admin/store-opening-categories` | 返回可选末级类目及完整路径。 |
+| `GET /v1/admin/store-openings` | 按 `after, limit` 查询待审核申请。 |
+| `POST /v1/admin/store-openings` | `storeId?, merchantId, name, subjectType, categoryCode` 建立 `PENDING_OPEN` 草稿。 |
+| `GET /v1/admin/store-openings/{storeId}` | 返回资料、版本、申请阶段、提交、审核决定与启用信息。 |
+| `POST /v1/admin/store-openings/{storeId}/revise` | `expectedVersion, name, subjectType, categoryCode` 补正可编辑资料。 |
+| `POST /v1/admin/store-openings/{storeId}/submit` | `expectedVersion, evidenceReference` 提交当前申请版本。 |
+| `POST /v1/admin/store-openings/{storeId}/review` | `expectedVersion, decision, reason` 写入审核。决定为 `APPROVE`、`RETURN` 或 `REJECT`。 |
+| `POST /v1/admin/store-openings/{storeId}/open` | `expectedVersion` 启用已批准门店。可选 `reviewReference` 与当前真实决定编号匹配。 |
+| `GET /v1/admin/store-openings/{storeId}/readiness` | 返回当前店铺的经营事实。 |
 
-开店接口沿用 `commerce.store.create` 及可信租户，中央入口需租户范围许可。命令使用 `Idempotency-Key`，同键异载荷及旧版本冲突返回 409。其他租户或无开店资料的记录返回 404。门店编号在租户内唯一。旧直建接口 `POST /v1/admin/stores` 保留给已有调用方。
+商家自助接口在 `/v1/operations/store-applications` 下提供列表、草稿创建、`/merchants`、`/categories`、`/{storeId}`、`/{storeId}/revise`、`/{storeId}/submit` 和 `/{storeId}/readiness`。应用端只返回该主体获授商家范围。运营入口继续使用 `commerce.store.create` 和可信租户。中央入口要求租户范围许可。
 
-V82 保留旧行与既有写入。开放首个新草稿前，所有对买家提供门店目录的节点都必须切至能过滤草稿的版本。存在待开店记录时，暂停新建可使用现有运营权限控制，买家目录继续由新版提供。需要回退到旧目录前，先处理草稿兼容及 Flyway 版本。
+开店主体代码为 `PERSONAL`、`INDIVIDUAL` 或 `ENTERPRISE`。老资料仍可读取，选标准类目后可以提交历史草稿。 [平台分类维护契约](PLATFORM_CATEGORIES.md)
+
+命令携带 `Idempotency-Key`。同键异载荷、版本冲突和不允许的转换返回 409。常规运行的旧直建 `POST /v1/admin/stores` 返回 409。Maven 的既有集成测试仅能在指定测试库启用历史夹具。演示脚本和正式运行走同一审核流程。历史活跃门店原样可查询。
+
+V95 扩展 V82 的店铺记录与授予范围。发布先升级所有处理开店写操作的实例。需要回退 V94 时先暂停开店写入，保留已确认的 V95 迁移和审批结果，再评估旧应用对写入路径的兼容性。
 
 ## 避免把开店误当成已开卖
 
@@ -54,6 +55,6 @@ V82 保留旧行与既有写入。开放首个新草稿前，所有对买家提�
 
 ## 验证
 
-- 真实 HTTP 与 MySQL 验证跨租户、待开店隐藏、整数主体代码拒绝、版本和并发开店、幂等与历史直建兼容。
-- 隔离浏览器验证新建、草稿刷新恢复、资料补正、审核确认及买家目录。新店上架单价 59 元商品并正常入库，买家两件报价为 118 元。开店表单在 1440 和 390 像素下可完成录入。
-- 扩大到商家自助和指定品牌类型时，单独验收商家申请、审核岗退回与复审、品牌授权及经营就绪任务。
+- 真实 HTTP 与 MySQL 验证专项授权及撤销、跨租户、整数主体代码拒绝、退回补件、并发开店、版本、幂等和历史门店可读。
+- 隔离浏览器验证运营代办、草稿恢复、独立运营身份审核、操作留痕与开店后买家可见。新店上架单价 59 元商品并入库，买家两件报价为 118 元。商家可在 390 像素宽的窗口自助申请和送审。
+- 真实支付及第三方仓配在配置对应渠道后由业务负责人验收。

@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { accessPath } from "./access";
 import { navigate } from "./navigation";
 
 const token = process.env.COMMERCE_AUDIT_E2E_TOKEN;
@@ -219,23 +221,50 @@ test("开店资料显示本店草稿和补正记录", async ({ page, request }) 
 });
 
 test("商品类目可查询关联与解绑记录", async ({ page, request }) => {
-  test.skip(!adminToken, "需要隔离数据库签发的商品经营凭据");
+  const fixturePath = accessPath("e2e-access.json");
+  test.skip(!existsSync(fixturePath), "需要隔离数据库签发的开店审核凭据");
+  const { adminToken: fixtureAdmin, reviewerToken } = JSON.parse(
+    readFileSync(fixturePath, "utf8"),
+  );
+  test.skip(!reviewerToken, "需要独立的店铺审核身份");
   const suffix = randomUUID().slice(0, 8);
   const storeId = "catalog-oa-" + suffix;
   const merchantId = "merchant-oa-" + suffix;
   const categoryId = "nav-oa-" + suffix;
-  const post = async (path: string, data: unknown) => {
+  const post = async (path: string, data: unknown, actor = fixtureAdmin) => {
     const response = await request.post(path, {
       headers: {
-        Authorization: `Bearer ${adminToken}`,
+        Authorization: `Bearer ${actor}`,
         "Idempotency-Key": randomUUID(),
       },
       data,
     });
     expect(response.ok(), await response.text()).toBeTruthy();
+    return response.json();
   };
   await post("/v1/admin/merchants", { merchantId, name: "绑定审计商家" });
-  await post("/v1/admin/stores", { merchantId, storeId, name: "绑定审计店铺" });
+  const openingPath = `/v1/admin/store-openings/${storeId}`;
+  const draft = await post("/v1/admin/store-openings", {
+    merchantId,
+    storeId,
+    name: "绑定审计店铺",
+    subjectType: "ENTERPRISE",
+    categoryCode: "HOME_STORAGE",
+  });
+  const submitted = await post(openingPath + "/submit", {
+    expectedVersion: draft.version,
+    evidenceReference: "AUDIT-CATALOG-FIXTURE",
+  });
+  const approved = await post(
+    openingPath + "/review",
+    {
+      expectedVersion: submitted.version,
+      decision: "APPROVE",
+      reason: "关联审计演示资料已核对",
+    },
+    reviewerToken,
+  );
+  await post(openingPath + "/open", { expectedVersion: approved.version });
   const categories = "/v1/operations/catalog-categories";
   await post(categories, {
     storeId,
@@ -253,7 +282,7 @@ test("商品类目可查询关联与解绑记录", async ({ page, request }) => 
   });
 
   await page.goto(`/#skus?store=${storeId}`);
-  await page.getByLabel("访问凭据", { exact: true }).fill(adminToken!);
+  await page.getByLabel("访问凭据", { exact: true }).fill(fixtureAdmin);
   await page.getByRole("button", { name: "进入平台", exact: true }).click();
   await page.getByRole("tab", { name: "类目与模板", exact: true }).click();
   await page

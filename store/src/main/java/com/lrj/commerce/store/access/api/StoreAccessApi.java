@@ -7,6 +7,11 @@ import com.lrj.commerce.store.management.api.StoreApi;
 
 /** 资源授权是店铺域能力，调用方必须同时限定租户和实际资源。 */
 public interface StoreAccessApi {
+	/** 商品和开店授权独立授予，已有商品授权不扩权。 */
+	enum Permission { CATALOG, STORE_OPENING }
+
+	/** 对门店范围和商家范围使用稳定资源代码。 */
+	enum ResourceType { STORE, MERCHANT }
 
 	record Create(String grantId, String actorId, String resourceType, String resourceId, String permission,
 			String reason) {
@@ -32,5 +37,11 @@ public interface StoreAccessApi {
 
 	/** 读取或写入商品前检查；普通会员不能使用经营端口。 */
 	void requireCatalog(Actor actor, String storeId);
+
+	/** 只返回拥有开店授权且仍可经营的商家。 */
+	List<com.lrj.commerce.store.management.api.StoreOpeningApi.MerchantOption> openingMerchants(Actor actor, String after, int limit, String query);
+
+	/** 修改开店申请时锁住当前授权直到命令提交。 */
+	void requireOpening(Actor actor, String merchantId, boolean lock);
 
 }

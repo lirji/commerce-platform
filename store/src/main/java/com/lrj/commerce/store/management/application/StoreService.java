@@ -8,6 +8,7 @@ import com.lrj.commerce.runtime.api.access.EmployeeAccess;
 import static com.lrj.commerce.runtime.api.access.EmployeeAccess.Capability.*;
 import com.lrj.commerce.kernel.*;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Value;
 import java.util.List;
 import com.lrj.commerce.merchant.api.MerchantApi;
 import com.lrj.commerce.runtime.api.identity.Actor;
@@ -24,17 +25,24 @@ public class StoreService implements StoreApi {
 	private final EmployeeAccess access;
 
 	private final MerchantApi merchants;
+	private final boolean fixtureProvisioning;
 
-	public StoreService(StoreMapper mapper, Commands commands, MerchantApi merchants, EmployeeAccess access) {
+	public StoreService(StoreMapper mapper, Commands commands, MerchantApi merchants, EmployeeAccess access,
+			@Value("${commerce.store-opening.fixture-provisioning:false}") boolean fixtureProvisioning,
+			@Value("${spring.datasource.url:}") String databaseUrl) {
 		this.access = access;
 		this.mapper = mapper;
 		this.commands = commands;
 		this.merchants = merchants;
+		String database = databaseUrl.split("\\?", 2)[0];
+		this.fixtureProvisioning = fixtureProvisioning && database.endsWith("/commerce_test_20260923");
 	}
 
 	/** 权威主数据只能通过管理用例创建，输入和审计同事务。 */
 	public View create(Actor actor, String key, Create input) {
 		var permit = access.scope(actor, STORE_CREATE);
+		if (!fixtureProvisioning)
+			throw new DomainException(DomainException.Code.CONFLICT, "新店铺需要通过开店申请和审核后启用");
 		Inputs.require(input != null, "请求不能为空");
 		Identifiers.require(input.storeId());
 		Inputs.text(input.name(), 128);

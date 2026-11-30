@@ -60,6 +60,9 @@
         <version>3.5.4</version>
         <configuration>
           <failIfNoTests>true</failIfNoTests>
+          <systemPropertyVariables>
+            <commerce.store-opening.fixture-provisioning>true</commerce.store-opening.fixture-provisioning>
+          </systemPropertyVariables>
         </configuration>
       </plugin>
       <plugin>

@@ -14,4 +14,18 @@
   AND EXISTS(SELECT 1 FROM store_operator_grant g WHERE g.tenant_id=s.tenant_id AND g.actor_id=#{actor} AND g.active=TRUE AND g.permission='CATALOG' AND ((g.resource_type='STORE' AND g.resource_id=s.store_id) OR (g.resource_type='MERCHANT' AND g.resource_id=s.merchant_id)))
   ORDER BY s.store_id LIMIT #{limit}
  </select>
+ <select id="openingGrant" resultType="string">
+   SELECT grant_id FROM store_operator_grant
+   WHERE tenant_id=#{tenant} AND actor_id=#{actor} AND resource_type='MERCHANT' AND resource_id=#{merchant}
+     AND permission='STORE_OPENING' AND active
+   <if test="lock">FOR SHARE</if>
+ </select>
+ <select id="openingMerchants" resultType="com.lrj.commerce.store.management.api.StoreOpeningApi$MerchantOption">
+   SELECT m.merchant_id,m.name FROM merchant_record m JOIN store_operator_grant g
+   ON g.tenant_id=m.tenant_id AND g.resource_id=m.merchant_id
+   WHERE m.tenant_id=#{tenant} AND m.status='ACTIVE' AND m.merchant_id&gt;#{after}
+     AND g.actor_id=#{actor} AND g.resource_type='MERCHANT' AND g.permission='STORE_OPENING' AND g.active
+   <if test="query != null">AND (LOCATE(#{query},m.merchant_id)&gt;0 OR LOCATE(#{query},m.name)&gt;0)</if>
+   ORDER BY m.merchant_id LIMIT #{limit}
+ </select>
 </mapper>

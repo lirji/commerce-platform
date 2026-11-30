@@ -3,6 +3,7 @@
 
 from pathlib import Path
 import hashlib, json, os, secrets, shlex, subprocess, urllib.request, uuid, datetime
+from seed_store_opening import ensure_demo_store
 
 root = Path(__file__).resolve().parents[1]
 env = {}
@@ -23,6 +24,8 @@ tenant = "browser-" + str(uuid.uuid4())
 access = {
     "tenant": tenant,
     "adminToken": secrets.token_hex(32),
+    "reviewerToken": secrets.token_hex(32),
+    "operatorToken": secrets.token_hex(32),
     "memberToken": secrets.token_hex(32),
     "baseUrl": os.getenv("COMMERCE_E2E_BASE_URL", "http://127.0.0.1:8600"),
     "storeId": "browser-store",
@@ -30,6 +33,8 @@ access = {
 sql = ""
 for field, actor, role in [
     ("adminToken", "browser-admin", "ADMIN"),
+    ("reviewerToken", "browser-reviewer", "ADMIN"),
+    ("operatorToken", "browser-operator", "OPERATOR"),
     ("memberToken", "browser-buyer", "MEMBER"),
 ]:
     digest = hashlib.sha256(access[field].encode()).hexdigest()
@@ -103,13 +108,8 @@ post(
 post(
     "/v1/admin/merchants", {"merchantId": "browser-merchant", "name": "全链路验收商家"}
 )
-post(
-    "/v1/admin/stores",
-    {
-        "storeId": "browser-store",
-        "merchantId": "browser-merchant",
-        "name": "全链路验收旗舰店",
-    },
+ensure_demo_store(
+    access["baseUrl"], access, "browser-store", "browser-merchant", "全链路验收旗舰店"
 )
 for sku, title, price in [
     ("coffee", "精品咖啡礼盒", "129.00"),

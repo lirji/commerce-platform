@@ -48,6 +48,8 @@ const fields: Record<string, string> = {
   categoryCode: "经营类目编号",
   platformCategoryCode: "平台类目编号",
   reviewReference: "审核记录编号",
+  reviewStatus: "审核阶段",
+  decisionId: "审核决定编号",
 };
 
 type Change = {
@@ -95,6 +97,8 @@ function value(raw: Change["before"]) {
 const openingActions: Record<string, string> = {
   "store.opening.draft": "保存草稿",
   "store.opening.revise": "修改开店资料",
+  "store.opening.submit": "提交开店审核",
+  "store.opening.review": "记录开店审核决定",
   "store.opening.open": "确认开店",
 };
 

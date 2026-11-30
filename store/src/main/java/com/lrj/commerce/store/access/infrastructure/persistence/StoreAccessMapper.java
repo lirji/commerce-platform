@@ -30,4 +30,13 @@ public interface StoreAccessMapper {
 	List<StoreApi.View> stores(@Param("tenant") String tenant, @Param("actor") String actor,
 			@Param("after") String after, @Param("limit") int limit);
 
+	/** 按可信身份读取显式授予的商家开店权限。 */
+	String openingGrant(@Param("tenant") String tenant, @Param("actor") String actor,
+			@Param("merchant") String merchant, @Param("lock") boolean lock);
+
+	/** 只投影已授权商家的选择项。 */
+	List<com.lrj.commerce.store.management.api.StoreOpeningApi.MerchantOption> openingMerchants(
+			@Param("tenant") String tenant, @Param("actor") String actor, @Param("after") String after,
+			@Param("limit") int limit, @Param("query") String query);
+
 }

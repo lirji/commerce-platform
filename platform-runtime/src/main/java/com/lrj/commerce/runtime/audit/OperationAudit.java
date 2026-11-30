@@ -54,6 +54,8 @@ public class OperationAudit {
 		CATEGORY_CHANGE_DENIED("platform.category.change", "SECURITY"),
 		STORE_OPENING_DRAFT("store.opening.draft", "BUSINESS", true),
 		STORE_OPENING_REVISE("store.opening.revise", "BUSINESS", true),
+		STORE_OPENING_SUBMIT("store.opening.submit", "BUSINESS", true),
+		STORE_OPENING_REVIEW("store.opening.review", "BUSINESS", true),
 		STORE_OPENING_OPEN("store.opening.open", "BUSINESS", true),
 		STORE_OPENING_AUDIT_LIST("store.opening.audit.list", "HIGH_RISK", true),
 		CATALOG_BIND("catalog.category.bind", "BUSINESS", true),

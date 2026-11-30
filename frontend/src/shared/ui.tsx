@@ -960,6 +960,7 @@ export function CommandModal({
   hideButton = false,
   open: openProp,
   onOpenChange,
+  onConflict,
 }: {
   title: string;
   fields: Field[];
@@ -974,6 +975,7 @@ export function CommandModal({
   hideButton?: boolean;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  onConflict?: () => void;
 }) {
   const formId = useId();
   const rowAction = useRowAction();
@@ -1025,6 +1027,7 @@ export function CommandModal({
             <Button
               type="primary"
               loading={command.busy}
+              disabled={disabled}
               onClick={() => form.submit()}
             >
               {submitLabel}
@@ -1034,6 +1037,11 @@ export function CommandModal({
         destroyOnHidden
       >
         <ErrorNotice error={command.error} />
+        {onConflict &&
+          command.error instanceof ApiError &&
+          command.error.status === HTTP.CONFLICT && (
+            <Button onClick={onConflict}>刷新当前资料</Button>
+          )}
         <Form
           form={form}
           name={`command-${formId}`}

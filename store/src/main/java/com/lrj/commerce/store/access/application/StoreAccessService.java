@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 import com.lrj.commerce.store.access.api.StoreAccessApi;
 import com.lrj.commerce.store.management.api.StoreApi;
+import com.lrj.commerce.store.management.api.StoreOpeningApi.MerchantOption;
 import com.lrj.commerce.runtime.api.identity.Actor;
 import com.lrj.commerce.runtime.api.identity.OperatorDirectory;
 import com.lrj.commerce.runtime.api.validation.Inputs;
@@ -48,8 +49,9 @@ public class StoreAccessService implements StoreAccessApi {
 		Identifiers.require(input.actorId());
 		Identifiers.require(input.resourceId());
 		Inputs.text(input.reason(), 256);
-		Inputs.require("CATALOG".equals(input.permission())
-				&& ("STORE".equals(input.resourceType()) || "MERCHANT".equals(input.resourceType())), "授权类型无效");
+		boolean merchant = ResourceType.MERCHANT.name().equals(input.resourceType());
+		Inputs.require(Permission.CATALOG.name().equals(input.permission()) && (merchant || ResourceType.STORE.name().equals(input.resourceType()))
+				|| Permission.STORE_OPENING.name().equals(input.permission()) && merchant, "授权类型无效");
 		return commands.run(actor, "store.grant", key, input, Grant.class, () -> {
 			Inputs.require(identities.active(actor.tenantId(), input.actorId()), "需要本租户有效运营身份");
 			if (input.resourceType().equals("STORE"))
@@ -111,6 +113,28 @@ public class StoreAccessService implements StoreAccessApi {
 		operator(actor);
 		if (!mapper.allowed(actor.tenantId(), actor.actorId(), id, store.merchantId()))
 			throw new DomainException(DomainException.Code.FORBIDDEN, "没有该店铺商品经营权限");
+	}
+
+	/** 列表只提供本租户授权商家的名称和标识。 */
+	public List<MerchantOption> openingMerchants(Actor actor, String after, int limit, String query) {
+		openingOperator(actor);
+		Inputs.page(after, limit);
+		return mapper.openingMerchants(actor.tenantId(), actor.actorId(), after, limit,
+				query == null || query.isBlank() ? null : Inputs.text(query, 128).strip());
+	}
+
+	/** 开店授权独立检查，商品授权、尚未创建的店铺和跨租户身份不能借用。 */
+	public void requireOpening(Actor actor, String merchantId, boolean lock) {
+		openingOperator(actor);
+		Identifiers.require(merchantId);
+		if (mapper.openingGrant(actor.tenantId(), actor.actorId(), merchantId, lock) == null)
+			throw new DomainException(DomainException.Code.FORBIDDEN, "没有该商家的开店申请权限");
+	}
+
+	private void openingOperator(Actor actor) {
+		operator(actor);
+		if (actor.executionId() != null)
+			throw new DomainException(DomainException.Code.FORBIDDEN, "需要商家运营身份");
 	}
 
 	private void operator(Actor actor) {

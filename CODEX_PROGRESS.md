@@ -1,5 +1,11 @@
 # Codex Progress
 
+<!-- store-onboarding-completion:start -->
+## 开店申请、审核与经营就绪
+
+- 本轮基于 `f024674`，独立分支 `feat/store-onboarding-completion`。[交付计划](docs/delivery/store-onboarding-completion/DELIVERY_PLAN.md)与[交付状态](docs/delivery/store-onboarding-completion/DELIVERY_STATUS.md)是恢复入口，验证日志保存在 `.local/store-onboarding-completion/`。
+<!-- store-onboarding-completion:end -->
+
 <!-- order-number-generators:start -->
 ## 商城订单分布式发号
 

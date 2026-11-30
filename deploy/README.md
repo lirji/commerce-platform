@@ -32,6 +32,8 @@
 
 浏览器验收先执行 `COMMERCE_E2E_BASE_URL=http://127.0.0.1:8602 python3 scripts/prepare-e2e.py`，必要时在 frontend 执行 `npx playwright install chromium`，再按 README 执行 e2e。每次使用独立租户，测试 token 1 天有效；不清理其他租户。
 
+V95 起，新演示门店通过草稿、送审、独立演示身份审核和确认开店建立。已有活跃演示门店沿用原编号。恢复旧镜像前先暂停开店写入，保留已提交的审核记录，并使用支持 V95 流程的版本恢复办理。详见[开店设计](../docs/design/store-opening/STORE_OPENING.md)。
+
 ## 菜单演示数据
 
 在本机 `commerce_local` 已完成基础演示种子后运行：

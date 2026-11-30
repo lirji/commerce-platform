@@ -70,7 +70,7 @@
             AND a.store_id=#{storeId}
             AND a.action_code IN ('catalog.category.bind','catalog.category.unbind','catalog.category.change')
           </when>
-          <otherwise>AND a.action_code IN ('store.opening.draft','store.opening.revise','store.opening.open')</otherwise>
+          <otherwise>AND a.action_code IN ('store.opening.draft','store.opening.revise','store.opening.submit','store.opening.review','store.opening.open')</otherwise>
         </choose>
       </when>
       <otherwise>

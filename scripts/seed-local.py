@@ -3,6 +3,7 @@
 
 from pathlib import Path
 import hashlib, json, os, secrets, shlex, subprocess, urllib.request, datetime, time
+from seed_store_opening import ensure_demo_store
 
 root = Path(__file__).resolve().parents[1]
 env = {}
@@ -22,10 +23,13 @@ else:
     with os.fdopen(fd, "w") as f:
         json.dump(access, f, indent=2)
 access["baseUrl"] = os.getenv("COMMERCE_BASE_URL", access["baseUrl"])
+if "reviewerToken" not in access:
+    access["reviewerToken"] = secrets.token_hex(32)
 credentials.write_text(json.dumps(access, indent=2))
 sql = ""
 for field, actor, role in [
     ("adminToken", "demo-admin", "ADMIN"),
+    ("reviewerToken", "demo-store-reviewer", "ADMIN"),
     ("memberToken", "demo-buyer", "MEMBER"),
 ]:
     digest = hashlib.sha256(access[field].encode()).hexdigest()
@@ -88,11 +92,7 @@ post(
     "seed-merchant",
     {"merchantId": "merchant-demo", "name": "统一电商示范商家"},
 )
-post(
-    "/v1/admin/stores",
-    "seed-store",
-    {"storeId": "store-demo", "merchantId": "merchant-demo", "name": "城市生活旗舰店"},
-)
+ensure_demo_store(access["baseUrl"], access, "store-demo", "merchant-demo", "城市生活旗舰店")
 for sku, title, price in [
     ("sku-coffee", "精品咖啡礼盒", "129.00"),
     ("sku-mug", "陶瓷随行杯", "59.00"),

@@ -37,9 +37,15 @@ test("店铺开通草稿可续办，确认后买家目录可见", async ({ page,
   await page.getByRole("button", { name: "新建店铺", exact: true }).click();
   const create = page.getByRole("dialog", { name: "新建店铺", exact: true });
   await create.getByLabel("店铺编号", { exact: true }).fill(storeId);
-  await create
-    .getByLabel("所属商家编号", { exact: true })
-    .fill("browser-merchant");
+  const merchant = create.getByRole("combobox", {
+    name: "所属商家",
+    exact: true,
+  });
+  await merchant.click();
+  await merchant.fill("browser-merchant");
+  await page
+    .getByText("全链路验收商家 · browser-merchant", { exact: true })
+    .click();
   await create.getByLabel("店铺名称", { exact: true }).fill(name);
   await create.getByRole("combobox", { name: "经营主体类型" }).click();
   await page
@@ -80,19 +86,71 @@ test("店铺开通草稿可续办，确认后买家目录可见", async ({ page,
   await expect(
     profile.getByText("家居百货 / 厨具餐具", { exact: true }),
   ).toBeVisible();
+  await profile
+    .getByRole("button", { name: "提交开店审核", exact: true })
+    .click();
+  const submit = page.getByRole("dialog", {
+    name: "提交开店审核",
+    exact: true,
+  });
+  await submit
+    .getByLabel("资质材料编号", { exact: true })
+    .fill(`MATERIAL-${suffix}`);
+  await submit.getByRole("button", { name: "提交审核", exact: true }).click();
+  await expect(profile.getByText("待审核", { exact: true })).toBeVisible();
+
+  const reviewer = await page
+    .context()
+    .browser()!
+    .newPage({ baseURL: access.baseUrl });
+  try {
+    await reviewer.goto("/");
+    await reviewer
+      .getByLabel("访问凭据", { exact: true })
+      .fill(access.reviewerToken);
+    await reviewer
+      .getByRole("button", { name: "进入平台", exact: true })
+      .click();
+    await navigate(reviewer, "店铺管理");
+    await reviewer.getByRole("button", { name: "查看审核队列" }).click();
+    await reviewer
+      .getByRole("button", { name: "查看申请", exact: true })
+      .click();
+    await reviewer.getByRole("button", { name: "审核开店申请" }).click();
+    const review = reviewer.getByRole("dialog", {
+      name: "审核开店申请",
+      exact: true,
+    });
+    await review.getByRole("combobox", { name: "审核决定" }).click();
+    await reviewer
+      .locator(".ant-select-item-option-content")
+      .filter({ hasText: /^通过$/ })
+      .click();
+    await review.getByLabel("审核理由", { exact: true }).fill("已核验测试材料");
+    await review.getByRole("button", { name: "保存审核决定" }).click();
+    await expect(reviewer.getByText("审核通过", { exact: true })).toBeVisible();
+  } finally {
+    await reviewer.close();
+  }
+
+  await page.reload();
+  await row.getByRole("button", { name: "继续开店" }).click();
   await profile.getByRole("button", { name: "确认开店", exact: true }).click();
   const open = page.getByRole("dialog", { name: "确认开店", exact: true });
-  await open
-    .getByLabel("审核记录编号", { exact: true })
-    .fill(`REVIEW-${suffix}`);
   await open.getByRole("button", { name: "确认开店", exact: true }).click();
   await expect(
-    row.getByRole("cell", { name: "可用", exact: true }),
+    profile.getByText("经营就绪检查", { exact: true }),
   ).toBeVisible();
   expect(await buyerStores()).toContain(storeId);
-  await row.getByRole("button", { name: "开店资料", exact: true }).click();
   await expect(
-    profile.getByText(`REVIEW-${suffix}`, { exact: true }),
+    profile.getByText("已核验测试材料", { exact: true }),
+  ).toBeVisible();
+  await profile.getByRole("button", { name: "查看开店操作记录" }).click();
+  await expect(
+    profile.getByRole("cell", { name: "提交开店审核", exact: true }),
+  ).toBeVisible();
+  await expect(
+    profile.getByRole("cell", { name: "记录开店审核决定", exact: true }),
   ).toBeVisible();
 
   const skuId = `organizer-${suffix}`;
@@ -109,4 +167,69 @@ test("店铺开通草稿可续办，确认后买家目录可见", async ({ page,
     access.memberToken,
   );
   expect(quote).toMatchObject({ storeId, payable: "118.00" });
+  await profile.getByRole("button", { name: "刷新检查" }).click();
+  await expect(
+    profile.getByText("上架规格有可售库存", { exact: true }),
+  ).toBeVisible();
+});
+
+test("商家在窄屏提交有授权的新店申请", async ({ page, request }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const suffix = Date.now().toString(36);
+  const grant = await request.post(`${access.baseUrl}/v1/admin/store-grants`, {
+    headers: {
+      Authorization: `Bearer ${access.adminToken}`,
+      "Idempotency-Key": `opening-${suffix}`,
+    },
+    data: {
+      grantId: `opening-${suffix}`,
+      actorId: "browser-operator",
+      resourceType: "MERCHANT",
+      resourceId: "browser-merchant",
+      permission: "STORE_OPENING",
+      reason: "浏览器开店验收",
+    },
+  });
+  expect(grant.ok(), await grant.text()).toBeTruthy();
+  await page.goto("/");
+  await page.getByLabel("访问凭据", { exact: true }).fill(access.operatorToken);
+  await page.getByRole("button", { name: "进入平台", exact: true }).click();
+  await page.getByRole("button", { name: "开店申请", exact: true }).click();
+  await page.getByRole("button", { name: "申请新店铺", exact: true }).click();
+  const form = page.getByRole("dialog", { name: "申请新店铺", exact: true });
+  await form
+    .getByLabel("店铺名称", { exact: true })
+    .fill(`商家自助申请 ${suffix}`);
+  await form.getByRole("combobox", { name: "经营主体类型" }).click();
+  await page
+    .locator(".ant-select-item-option-content")
+    .filter({ hasText: /^企业$/ })
+    .click();
+  await form.getByRole("combobox", { name: "所属商家" }).click();
+  await page
+    .getByText("全链路验收商家 · browser-merchant", { exact: true })
+    .click();
+  const category = form.getByRole("combobox", { name: "经营类目" });
+  await category.click();
+  await category.fill("收纳");
+  await page
+    .locator(".ant-select-item-option-content")
+    .filter({ hasText: /^家居百货 \/ 家居收纳$/ })
+    .click();
+  await form.getByRole("button", { name: "保存开店草稿" }).click();
+  await page.getByRole("button", { name: "继续开店", exact: true }).click();
+  const profile = page.getByRole("dialog", { name: "开店资料", exact: true });
+  await profile.getByRole("button", { name: "提交开店审核" }).click();
+  const submit = page.getByRole("dialog", {
+    name: "提交开店审核",
+    exact: true,
+  });
+  await submit
+    .getByLabel("资质材料编号", { exact: true })
+    .fill(`MERCHANT-MATERIAL-${suffix}`);
+  await submit.getByRole("button", { name: "提交审核", exact: true }).click();
+  await expect(profile.getByText("待审核", { exact: true })).toBeVisible();
+  await expect(
+    profile.getByRole("button", { name: "确认开店", exact: true }),
+  ).toHaveCount(0);
 });

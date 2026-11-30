@@ -2,13 +2,19 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.lrj.commerce.store.management.infrastructure.persistence.StoreOpeningMapper">
   <insert id="insert">
-    INSERT INTO store_record(tenant_id,store_id,merchant_id,name,status,version,opening_subject_type,opening_category,opening_category_code)
-    VALUES(#{tenant},#{input.storeId},#{input.merchantId},#{input.name},'PENDING_OPEN',0,#{input.subjectType},#{category},#{input.categoryCode})
+    INSERT INTO store_record(tenant_id,store_id,merchant_id,name,status,version,opening_subject_type,opening_category,opening_category_code,opening_review_status)
+    VALUES(#{tenant},#{input.storeId},#{input.merchantId},#{input.name},'PENDING_OPEN',0,#{input.subjectType},#{category},#{input.categoryCode},'DRAFT')
   </insert>
+  <sql id="columns">
+    store_id,merchant_id,name,status,version,opening_subject_type AS subject_type,opening_category AS category,
+    opening_review_ref AS review_reference,opened_by,opened_at,opening_category_code AS category_code,
+    COALESCE(opening_review_status,IF(status='PENDING_OPEN','DRAFT','LEGACY_OPENED')) AS review_status,
+    opening_evidence_ref AS evidence_reference,opening_submitted_by AS submitted_by,opening_submitted_at AS submitted_at,
+    opening_decision_id AS decision_id,opening_reviewed_by AS reviewed_by,opening_reviewed_at AS reviewed_at,
+    opening_review_reason AS review_reason
+  </sql>
   <sql id="opening">
-    SELECT store_id,merchant_id,name,status,version,opening_subject_type AS subject_type,opening_category AS category,
-           opening_review_ref AS review_reference,opened_by,opened_at,opening_category_code AS category_code
-    FROM store_record
+    SELECT <include refid="columns"/> FROM store_record
     WHERE tenant_id=#{tenant} AND store_id=#{id} AND opening_subject_type IS NOT NULL
   </sql>
   <select id="find" resultType="com.lrj.commerce.store.management.api.StoreOpeningApi$Opening">
@@ -22,7 +28,36 @@
     SET name=#{input.name}, opening_subject_type=#{input.subjectType}, opening_category=#{category},
         opening_category_code=#{input.categoryCode}, version=version+1
     WHERE tenant_id=#{tenant} AND store_id=#{id} AND status='PENDING_OPEN' AND version=#{input.expectedVersion}
+      AND (opening_review_status IS NULL OR opening_review_status IN ('DRAFT','CHANGES_REQUESTED'))
   </update>
+  <update id="submit">
+    UPDATE store_record
+    SET opening_review_status='SUBMITTED', opening_evidence_ref=#{input.evidenceReference},
+        opening_submitted_by=#{actor}, opening_submitted_at=UTC_TIMESTAMP(3),
+        opening_decision_id=NULL, opening_reviewed_by=NULL, opening_reviewed_at=NULL, opening_review_reason=NULL,
+        version=version+1
+    WHERE tenant_id=#{tenant} AND store_id=#{id} AND status='PENDING_OPEN' AND version=#{input.expectedVersion}
+      AND (opening_review_status IS NULL OR opening_review_status IN ('DRAFT','CHANGES_REQUESTED'))
+  </update>
+  <update id="review">
+    UPDATE store_record
+    SET opening_review_status=#{status}, opening_decision_id=#{decisionId}, opening_reviewed_by=#{actor},
+        opening_reviewed_at=UTC_TIMESTAMP(3), opening_review_reason=#{input.reason}, version=version+1
+    WHERE tenant_id=#{tenant} AND store_id=#{id} AND status='PENDING_OPEN' AND version=#{input.expectedVersion}
+      AND opening_review_status='SUBMITTED' AND opening_submitted_by&lt;&gt;#{actor}
+  </update>
+  <select id="applications" resultType="com.lrj.commerce.store.management.api.StoreOpeningApi$Opening">
+    SELECT <include refid="columns"/> FROM store_record s
+    WHERE s.tenant_id=#{tenant} AND s.store_id&gt;#{after} AND s.opening_subject_type IS NOT NULL
+      AND EXISTS (SELECT 1 FROM store_operator_grant g WHERE g.tenant_id=s.tenant_id AND g.actor_id=#{actor}
+        AND g.resource_type='MERCHANT' AND g.resource_id=s.merchant_id AND g.permission='STORE_OPENING' AND g.active)
+    ORDER BY s.store_id LIMIT #{limit}
+  </select>
+  <select id="reviewQueue" resultType="com.lrj.commerce.store.management.api.StoreOpeningApi$Opening">
+    SELECT <include refid="columns"/> FROM store_record
+    WHERE tenant_id=#{tenant} AND opening_review_status='SUBMITTED' AND status='PENDING_OPEN' AND store_id&gt;#{after}
+    ORDER BY store_id LIMIT #{limit}
+  </select>
   <sql id="availableCategories">
     FROM store_opening_category child
     JOIN store_opening_category parent ON parent.category_code=child.parent_code
@@ -48,5 +83,6 @@
     SET status='ACTIVE', opening_review_ref=#{input.reviewReference}, opened_by=#{actor},
         opened_at=UTC_TIMESTAMP(3), version=version+1
     WHERE tenant_id=#{tenant} AND store_id=#{id} AND status='PENDING_OPEN' AND version=#{input.expectedVersion}
+      AND opening_review_status='APPROVED' AND opening_decision_id=#{input.reviewReference}
   </update>
 </mapper>

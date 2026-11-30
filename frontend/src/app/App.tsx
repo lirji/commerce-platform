@@ -64,6 +64,11 @@ const ProductOperations = lazy(() =>
     default: m.ProductOperations,
   })),
 );
+const MerchantStoreApplications = lazy(() =>
+  import("../features/StoreOpening").then((m) => ({
+    default: m.MerchantStoreApplications,
+  })),
+);
 const MemberGrowth = lazy(() =>
   import("../features/MemberGrowth").then((m) => ({ default: m.MemberGrowth })),
 );
@@ -608,7 +613,9 @@ export function App() {
       );
   else if (operator)
     content =
-      page !== "skus" ? (
+      page === "store-applications" ? (
+        <MerchantStoreApplications />
+      ) : page !== "skus" ? (
         <Alert
           type="info"
           showIcon
@@ -740,14 +747,28 @@ export function App() {
             </Button>
           )}
           {operator && (
-            <div className="brand merchant-brand">
-              <span className="brand-mark">
-                <Icon name="catalog" />
-              </span>
-              <span>
-                交易中心<span className="brand-sub">商家后台</span>
-              </span>
-            </div>
+            <>
+              <div className="brand merchant-brand">
+                <span className="brand-mark">
+                  <Icon name="catalog" />
+                </span>
+                <span>
+                  交易中心<span className="brand-sub">商家后台</span>
+                </span>
+              </div>
+              <Button
+                type={page === "store-applications" ? "default" : "text"}
+                onClick={() => navigate("skus")}
+              >
+                商品经营
+              </Button>
+              <Button
+                type={page === "store-applications" ? "primary" : "text"}
+                onClick={() => navigate("store-applications")}
+              >
+                开店申请
+              </Button>
+            </>
           )}
           {admin && !operator && (
             <WorkspaceLocation

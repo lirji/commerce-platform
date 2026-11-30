@@ -26,7 +26,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** 用真实 MySQL 和 HTTP 保护待开店隔离、并发开通、幂等以及旧客户端兼容。 */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+		properties = "commerce.store-opening.fixture-provisioning=false")
 class StoreOpeningMySqlTest {
 	private static final String OPENINGS = "/v1/admin/store-openings";
 	private static final String STORE_PATH = OPENINGS + "/fresh-store";
@@ -51,6 +52,8 @@ class StoreOpeningMySqlTest {
 	private final HttpClient http = HttpClient.newHttpClient();
 	private final JsonMapper json = JsonMapper.builder().build();
 	private String admin;
+	private String tenant;
+	private String reviewer;
 	private String member;
 	private String otherAdmin;
 
@@ -59,8 +62,9 @@ class StoreOpeningMySqlTest {
 
 	@BeforeEach
 	void prepareMerchant() throws Exception {
-		String tenant = "store-opening-" + UUID.randomUUID();
+		tenant = "store-opening-" + UUID.randomUUID();
 		admin = credential(tenant, "owner", "ADMIN");
+		reviewer = credential(tenant, "reviewer", "ADMIN");
 		member = credential(tenant, "buyer", "MEMBER");
 		otherAdmin = credential("other-" + UUID.randomUUID(), "other-owner", "ADMIN");
 		assertEquals(200, post("/v1/admin/merchants", "merchant", Map.of("merchantId", MERCHANT, "name", "家居商家")).status());
@@ -88,7 +92,7 @@ class StoreOpeningMySqlTest {
 		assertEquals(409, get("/v1/catalog?storeId=fresh-store", member).status());
 		assertEquals(403, get(STORE_PATH, member).status());
 		assertEquals(404, get(STORE_PATH, otherAdmin).status());
-		assertEquals(400, post(STORE_PATH + "/open", "no-review", Map.of("expectedVersion", 0)).status());
+		assertEquals(409, post(STORE_PATH + "/open", "no-review", Map.of("expectedVersion", 0)).status());
 		var revise = post(STORE_PATH + "/revise", "revise", Map.of("expectedVersion", 0, "name", "修订后新店",
 				"subjectType", "ENTERPRISE", "categoryCode", "HOME_STORAGE", "category", "由客户端伪造的名称"));
 		assertEquals(200, revise.status(), revise.body().toString());
@@ -97,14 +101,15 @@ class StoreOpeningMySqlTest {
 		assertEquals("HOME_STORAGE", detail.path("categoryCode").asText());
 		assertEquals(409, post(STORE_PATH + "/open", "stale", Map.of("expectedVersion", 0, "reviewReference", "REVIEW-1")).status());
 
-		var request = Map.of("expectedVersion", 1, "reviewReference", "REVIEW-2");
+		String decision = approve(STORE_PATH, 1, "review");
+		var request = Map.of("expectedVersion", 3, "reviewReference", decision);
 		var first = send("POST", STORE_PATH + "/open", admin, "open-1", request);
 		var second = send("POST", STORE_PATH + "/open", admin, "open-2", request);
 		var replies = List.of(first.get(), second.get());
 		assertEquals(List.of(200, 409), replies.stream().map(Reply::status).sorted().toList());
 		var accepted = replies.stream().filter(reply -> reply.status() == 200).findFirst().orElseThrow();
 		assertEquals("owner", accepted.body().path("openedBy").asText());
-		assertEquals("REVIEW-2", accepted.body().path("reviewReference").asText());
+		assertEquals(decision, accepted.body().path("reviewReference").asText());
 		assertEquals(accepted, post(STORE_PATH + "/open", first.get().status() == 200 ? "open-1" : "open-2", request));
 		assertEquals(409, post(STORE_PATH + "/revise", "revise-opened", Map.of("expectedVersion", 2,
 				"name", "不可修改", "subjectType", "ENTERPRISE", "category", "家居")).status());
@@ -121,11 +126,13 @@ class StoreOpeningMySqlTest {
 	}
 
 	@Test
-	void legacyCreateKeepsItsResponseAndDoesNotAcquireOpeningProfile() throws Exception {
+	void legacyCreateCannotBypassReviewAndHistoricalActiveStoreIsReadable() throws Exception {
 		var legacy = post("/v1/admin/stores", "legacy", Map.of("storeId", "legacy-store", "merchantId", MERCHANT,
 				"name", "存量直建"));
-		assertEquals(200, legacy.status(), legacy.body().toString());
-		assertEquals("ACTIVE", legacy.body().path("status").asText());
+		assertEquals(409, legacy.status(), legacy.body().toString());
+		assertEquals(0, get("/v1/stores", member).body().size());
+		jdbc.update("INSERT INTO store_record(tenant_id,store_id,merchant_id,name,status,version) VALUES(?,?,?,?,?,0)",
+				tenant, "legacy-store", MERCHANT, "存量直建", "ACTIVE");
 		assertEquals(404, get(OPENINGS + "/legacy-store", admin).status());
 		assertEquals("legacy-store", get("/v1/stores", member).body().path(0).path("storeId").asText());
 	}
@@ -160,7 +167,8 @@ class StoreOpeningMySqlTest {
 		var draft = post(OPENINGS, "structured-draft", Map.of("storeId", "fresh-store", "merchantId", MERCHANT,
 				"name", "开店测试", "subjectType", "ENTERPRISE", "categoryCode", leaf));
 		assertEquals(200, draft.status(), draft.body().toString());
-		assertEquals(200, post(STORE_PATH + "/open", "confirm", Map.of("expectedVersion", 0, "reviewReference", "REVIEW-3")).status());
+		String decision = approve(STORE_PATH, 0, "dictionary");
+		assertEquals(200, post(STORE_PATH + "/open", "confirm", Map.of("expectedVersion", 2, "reviewReference", decision)).status());
 		String localPath = "/v1/operations/catalog-categories";
 		var mapped = post(localPath, "store-category", Map.of("storeId", "fresh-store", "categoryId", "local-category",
 				"name", "店铺导航", "platformCategoryCode", leaf));
@@ -195,6 +203,61 @@ class StoreOpeningMySqlTest {
 		assertEquals("暂停该分支", history.path(0).path("reason").asText());
 		jdbc.update("UPDATE platform_category_curator SET active=FALSE WHERE tenant_id=?", tenant);
 		assertEquals(403, send("POST", platform, curator, "root", rootInput).get().status());
+	}
+
+	/** 真实租户验证商家送审、补件、再次审核与就绪检查。 */
+	@Test
+	void merchantApplicationRequiresExplicitScopeAndReviewedEvidence() throws Exception {
+		String applicant = credential(tenant, "merchant-operator", "OPERATOR");
+		String applications = "/v1/operations/store-applications";
+		var body = Map.of("merchantId", MERCHANT, "name", "门店自助申请", "subjectType", "ENTERPRISE", "categoryCode", "HOME_STORAGE");
+		assertEquals(403, send("POST", applications, applicant, "no-grant", body).get().status());
+		assertEquals(200, post("/v1/admin/store-grants", "grant", Map.of("grantId", "opening", "actorId", "merchant-operator",
+				"resourceId", MERCHANT, "resourceType", "MERCHANT", "permission", "STORE_OPENING", "reason", "商家开店")).status());
+		assertEquals(MERCHANT, get(applications + "/merchants?q=house", applicant).body().path(0).path("merchantId").asText());
+		var draft = send("POST", applications, applicant, "merchant-draft", body).get();
+		assertEquals(200, draft.status(), draft.body().toString());
+		assertEquals(draft, send("POST", applications, applicant, "merchant-draft", body).get());
+		String storeId = draft.body().path("storeId").asText();
+		assertTrue(storeId.startsWith("store-"));
+		String adminPath = OPENINGS + "/" + storeId;
+		String applicantPath = applications + "/" + storeId;
+		assertEquals(200, send("POST", applicantPath + "/submit", applicant, "first-submit",
+				Map.of("expectedVersion", 0, "evidenceReference", "MATERIAL-REQ-1")).get().status());
+		assertEquals(storeId, get(OPENINGS, reviewer).body().path(0).path("storeId").asText());
+		var returned = send("POST", adminPath + "/review", reviewer, "return", Map.of("expectedVersion", 1,
+				"decision", "RETURN", "reason", "请补充最新材料")).get();
+		assertEquals(200, returned.status(), returned.body().toString());
+		assertEquals("CHANGES_REQUESTED", get(applicantPath, applicant).body().path("reviewStatus").asText());
+		assertEquals(409, post(adminPath + "/open", "premature", Map.of("expectedVersion", 2)).status());
+		assertEquals(200, send("POST", applicantPath + "/submit", applicant, "second-submit",
+				Map.of("expectedVersion", 2, "evidenceReference", "MATERIAL-REQ-2")).get().status());
+		var reviewed = send("POST", adminPath + "/review", reviewer, "approve", Map.of("expectedVersion", 3,
+				"decision", "APPROVE", "reason", "资料已核验")).get();
+		assertEquals(200, reviewed.status(), reviewed.body().toString());
+		assertEquals(409, post(adminPath + "/open", "forged", Map.of("expectedVersion", 4, "reviewReference", "OTHER")).status());
+		assertEquals(200, post(adminPath + "/open", "open-approved", Map.of("expectedVersion", 4)).status());
+		var readiness = get(applicantPath + "/readiness", applicant);
+		assertEquals(200, readiness.status(), readiness.body().toString());
+		assertTrue(readiness.body().path("active").asBoolean());
+		assertFalse(readiness.body().path("facts").path("activeSku").asBoolean());
+		assertEquals(200, post("/v1/admin/skus", "add-sku", Map.of("storeId", storeId, "skuId", "opening-sku", "title", "新店商品", "unitPrice", "9.00")).status());
+		assertEquals(200, post("/v1/admin/inventory/receipts", "add-inventory", Map.of("storeId", storeId, "skuId", "opening-sku", "quantity", 1)).status());
+		assertTrue(get(applicantPath + "/readiness", applicant).body().path("facts").path("sellableSku").asBoolean());
+		assertEquals(200, post("/v1/admin/store-grants/opening/status", "revoke", Map.of("expectedVersion", 0, "active", false, "reason", "测试撤销")).status());
+		assertEquals(403, get(applicantPath, applicant).status());
+		assertEquals(0, get(applications, applicant).body().size());
+	}
+
+	private String approve(String path, int version, String key) throws Exception {
+		assertEquals(200, post(path + "/submit", key + "-submit", Map.of("expectedVersion", version,
+				"evidenceReference", "MATERIAL-VERIFIED")).status());
+		var decision = Map.of("expectedVersion", version + 1, "decision", "APPROVE", "reason", "资料已核验");
+		assertEquals(403, post(path + "/review", key + "-self", decision).status());
+		var approved = send("POST", path + "/review", reviewer, key + "-approve", decision).get();
+		assertEquals(200, approved.status(), approved.body().toString());
+		assertEquals(approved, send("POST", path + "/review", reviewer, key + "-approve", decision).get());
+		return approved.body().path("decisionId").asText();
 	}
 
 	private String credential(String tenant, String actor, String role) {

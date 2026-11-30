@@ -31,11 +31,13 @@ import {
 } from "../shared/ui";
 import {
   OpeningCategoryField,
+  OpeningMerchantField,
   openingSubjects,
   PENDING_OPEN,
   STORE_OPENING_CATEGORIES,
   STORE_OPENINGS,
   StoreOpeningActions,
+  StoreReviewQueue,
 } from "../features/StoreOpening";
 import { CentralError, HTTP, type Context } from "./api";
 
@@ -75,13 +77,17 @@ function directoryClient(
       (method === "GET" &&
         (/^\/admin\/(merchants|stores)\?/.test(path) ||
           path === STORE_OPENING_CATEGORIES ||
-          /^\/admin\/store-openings\/[^/]+$/.test(path) ||
+          /^\/admin\/store-openings(\?|\/[^/?]+(?:\/(readiness|operation-audits))?(?:\?|$))/.test(
+            path,
+          ) ||
           /^\/operations\/directory\/(merchants|stores)\/create-access$/.test(
             path,
           ))) ||
       (method === "POST" &&
         (/^\/admin\/(merchants|store-openings)$/.test(path) ||
-          /^\/admin\/store-openings\/[^/]+\/(revise|open)$/.test(path)))
+          /^\/admin\/store-openings\/[^/]+\/(revise|submit|review|open)$/.test(
+            path,
+          )))
     ))
       throw new ApiError(HTTP.FORBIDDEN, "此入口不支持该操作");
     const headers: Record<string, string> = {
@@ -273,7 +279,7 @@ function DirectorySection({
           ...(merchant
             ? {}
             : {
-                storeId: value.storeId!.trim(),
+                storeId: value.storeId?.trim() || undefined,
                 subjectType: value.subjectType,
                 categoryCode: value.categoryCode,
               }),
@@ -316,13 +322,14 @@ function DirectorySection({
     name: "merchantId" | "storeId",
     title: string,
     help?: string,
+    required = true,
   ) => (
     <Form.Item
       name={name}
       label={title}
       extra={help}
       rules={[
-        { required: true, message: `请输入${title}` },
+        { required, message: `请输入${title}` },
         {
           pattern: identifier,
           message: "编号须为1至64位字母、数字或 . _ : -",
@@ -341,6 +348,7 @@ function DirectorySection({
         </Button>
       </Space>
       {filters.toolbar}
+      {!merchant && canCreate && <StoreReviewQueue />}
       {!merchant && merchantScope && (
         <Space wrap>
           <Typography.Text>所属商家 {merchantScope}</Typography.Text>
@@ -522,13 +530,11 @@ function DirectorySection({
             onFinish={create}
             onValuesChange={() => markDirty(true)}
           >
-            {!merchant && idField("storeId", "门店编号")}
-            {idField(
-              "merchantId",
-              merchant ? "商家编号" : "所属商家编号",
-              merchant
-                ? undefined
-                : "输入当前组织内已知的商家编号；创建门店不包含商家查询权限。",
+            {!merchant && idField("storeId", "门店编号", "留空自动生成", false)}
+            {merchant ? (
+              idField("merchantId", "商家编号")
+            ) : (
+              <OpeningMerchantField disabled={busy || frozen} />
             )}
             <Form.Item
               name="name"
