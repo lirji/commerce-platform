@@ -1,5 +1,6 @@
 package com.lrj.commerce.fulfillment.infrastructure.adapter;
 
+import com.lrj.commerce.fulfillment.api.FulfillmentApi;
 import com.lrj.commerce.fulfillment.application.port.WmsPort;
 import com.lrj.commerce.kernel.DomainException;
 import org.springframework.beans.factory.annotation.Value;
@@ -17,7 +18,7 @@ public class SandboxWms implements WmsPort {
 
 	public Proof shipment(String tenant, String order, String trackingNo) {
 		check();
-		return new Proof("SANDBOX_WMS", trackingNo);
+		return new Proof(FulfillmentApi.SANDBOX_PROVIDER, trackingNo);
 	}
 
 	public void delivered(String tenant, String order, String trackingNo) {

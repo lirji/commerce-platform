@@ -20,7 +20,7 @@
         WHERE s.tenant_id=#{tenant} AND s.store_id=#{store} AND s.status='ACTIVE' AND i.available&gt;0) AS sellable_sku,
       EXISTS (SELECT 1 <include refid="paymentForStore"/> AND p.provider='SANDBOX') AS sandbox_payment,
       EXISTS (SELECT 1 <include refid="paymentForStore"/> AND p.provider&lt;&gt;'SANDBOX') AS real_payment,
-      EXISTS (SELECT 1 <include refid="deliveryForStore"/> AND f.provider='SANDBOX') AS sandbox_delivery,
-      EXISTS (SELECT 1 <include refid="deliveryForStore"/> AND f.provider&lt;&gt;'SANDBOX') AS real_delivery
+      EXISTS (SELECT 1 <include refid="deliveryForStore"/> AND f.provider=#{sandboxFulfillmentProvider}) AS sandbox_delivery,
+      EXISTS (SELECT 1 <include refid="deliveryForStore"/> AND f.provider&lt;&gt;#{sandboxFulfillmentProvider}) AS real_delivery
   </select>
 </mapper>

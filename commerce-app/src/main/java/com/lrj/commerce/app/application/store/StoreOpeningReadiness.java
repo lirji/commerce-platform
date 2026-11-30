@@ -1,5 +1,6 @@
 package com.lrj.commerce.app.application.store;
 
+import com.lrj.commerce.fulfillment.api.FulfillmentApi;
 import com.lrj.commerce.runtime.api.identity.Actor;
 import com.lrj.commerce.store.management.api.StoreOpeningApi;
 import com.lrj.commerce.store.management.api.StoreApi;
@@ -29,7 +30,7 @@ public class StoreOpeningReadiness {
 	/** 同一份开店授权定义可见范围，读取后再核对授权，防止撤权后返回结果。 */
 	public Readiness read(Actor actor, String storeId) {
 		var opening = openings.detail(actor, storeId);
-		var facts = mapper.forStore(actor.tenantId(), storeId, opening.merchantId());
+		var facts = mapper.forStore(actor.tenantId(), storeId, opening.merchantId(), FulfillmentApi.SANDBOX_PROVIDER);
 		var current = openings.detail(actor, storeId);
 		return new Readiness(storeId, StoreApi.Status.ACTIVE.name().equals(current.status()), actor.executionId() != null, facts);
 	}
@@ -37,6 +38,7 @@ public class StoreOpeningReadiness {
 	/** 同库经营就绪投影，当前门店范围由开店用例按可信身份决定。 */
 	@Mapper
 	public interface FactsMapper {
-		Facts forStore(@Param("tenant") String tenant, @Param("store") String store, @Param("merchant") String merchant);
+		Facts forStore(@Param("tenant") String tenant, @Param("store") String store, @Param("merchant") String merchant,
+				@Param("sandboxFulfillmentProvider") String sandboxFulfillmentProvider);
 	}
 }

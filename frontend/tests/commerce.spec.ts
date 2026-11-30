@@ -79,9 +79,17 @@ test("真实浏览器：会员下单、沙箱收款、履约、售后退款与�
     .first()
     .click();
   await admin.getByRole("button", { name: "查询支付", exact: true }).click();
+  const sandboxPayment = admin.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      /\/v1\/admin\/sandbox\/payments\/[^/]+\/fact$/.test(
+        new URL(response.url()).pathname,
+      ),
+  );
   await admin
     .getByRole("button", { name: "沙箱：模拟收款", exact: true })
     .click();
+  expect((await sandboxPayment).ok()).toBeTruthy();
   await admin
     .getByRole("button", { name: "核对渠道结果", exact: true })
     .click();
@@ -110,6 +118,15 @@ test("真实浏览器：会员下单、沙箱收款、履约、售后退款与�
   await expect
     .poll(async () => (await api("/admin/orders/" + order.orderId)).status)
     .toBe("COMPLETED");
+  const readiness = await api(
+    "/admin/store-openings/" + access.storeId + "/readiness",
+  );
+  expect(readiness.facts).toMatchObject({
+    sandboxPayment: true,
+    realPayment: false,
+    sandboxDelivery: true,
+    realDelivery: false,
+  });
   await member.getByRole("button", { name: "刷新状态", exact: true }).click();
   await member.getByRole("button", { name: "申请售后", exact: true }).click();
   await member
@@ -170,10 +187,20 @@ test("真实浏览器：会员下单、沙箱收款、履约、售后退款与�
     .filter({ hasText: refund.businessNo });
   await expect(refundRow).toContainText(returned.businessNo);
   await expect(refundRow).not.toContainText(refund.refundId);
+  const sandboxRefund = admin.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      /\/v1\/admin\/sandbox\/refunds\/[^/]+\/success$/.test(
+        new URL(response.url()).pathname,
+      ),
+  );
   await refundRow
     .getByRole("button", { name: "沙箱：模拟退款成功", exact: true })
     .click();
-  await refundRow.getByRole("button", { name: "核对退款", exact: true }).click();
+  expect((await sandboxRefund).ok()).toBeTruthy();
+  await refundRow
+    .getByRole("button", { name: "核对退款", exact: true })
+    .click();
   await expect
     .poll(
       async () =>
