@@ -1,4 +1,4 @@
-import { Typography } from "antd";
+import { Button, Typography } from "antd";
 import {
   useId,
   useLayoutEffect,
@@ -27,6 +27,14 @@ export function TableViewport({
   const viewport = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLElement | null>(null);
   const [overflowing, setOverflowing] = useState(false);
+  const [edge, setEdge] = useState("");
+  function locate(node: HTMLElement) {
+    setEdge(node.scrollLeft <= 1 ? "left" : node.scrollLeft + node.clientWidth >= node.scrollWidth - 1 ? "right" : "");
+  }
+  function move(direction: number) {
+    const node = scroller.current;
+    if (node) node.scrollLeft += direction * node.clientWidth * 0.65;
+  }
   const hintId = useId();
   useLayoutEffect(() => {
     const root = viewport.current;
@@ -55,6 +63,7 @@ export function TableViewport({
         target.scrollLeft = Math.min(memory.position, maximum);
       }
       scroller.current = target;
+      if (target) locate(target);
       setOverflowing(!!target);
     };
     const resize = new ResizeObserver(measure);
@@ -73,6 +82,7 @@ export function TableViewport({
     };
   }, [hidden, memory]);
   const remember = (node: HTMLElement) => {
+    locate(node);
     if (!memory) return;
     const { scrollLeft, scrollWidth, clientWidth } = node;
     // 宽屏或隐藏列导致位置暂时被约束时，保留原来的逻辑位置。
@@ -126,6 +136,7 @@ export function TableViewport({
         {children}
       </div>
       {overflowing && (
+        <div className="table-navigation">
         <Typography.Text
           id={hintId}
           type="secondary"
@@ -133,6 +144,11 @@ export function TableViewport({
         >
           左右滑动查看完整字段。键盘聚焦表格后可用方向键、Home 或 End。
         </Typography.Text>
+          <div role="group" aria-label="横向浏览">
+            <Button disabled={edge === "left"} onClick={() => move(-1)}>← 左侧列</Button>
+            <Button disabled={edge === "right"} onClick={() => move(1)}>右侧列 →</Button>
+          </div>
+        </div>
       )}
     </div>
   );

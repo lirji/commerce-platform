@@ -2144,3 +2144,8 @@ body .ant-modal-root .ant-modal {
     min-width: 0;
   }
 }
+
+.table-navigation { display: flex; justify-content: flex-end; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 8px; }
+.table-navigation .table-overflow-hint { flex: 1 1 300px; }
+.table-navigation [role="group"] { display: flex; gap: 6px; }
+@media (pointer: coarse) { .table-navigation button { min-height: 42px; } }
