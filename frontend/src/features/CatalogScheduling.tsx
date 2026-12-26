@@ -6,6 +6,7 @@ import { PagerActions } from "../shared/interactions";
 import { RecordModal, RowActions } from "../shared/interactions";
 import {
   Alert,
+  Table as AntTable,
   Button,
   Card,
   Form,
@@ -92,6 +93,7 @@ export function BatchCatalogAction({
   return (
     <CommandModal
       title="创建批量计划"
+      width={920}
       path="/operations/catalog-jobs"
       disabled={!rows.length}
       initialValues={{ prices: rows.map((r) => r.unitPrice) }}
@@ -146,7 +148,7 @@ export function BatchCatalogAction({
         title={`门店 ${store} · 已选 ${rows.length} 个规格`}
         description="对照当前价格、状态、预期版本与目标价格。执行时版本冲突会跳过并记录；上下架操作仅改变状态。"
       />
-      <Table
+      <AntTable
         rowKey="skuId"
         dataSource={rows}
         pagination={false}
@@ -155,6 +157,8 @@ export function BatchCatalogAction({
         columns={[
           {
             title: "规格名称",
+            width: 138,
+            fixed: "left",
             dataIndex: "title",
           },
           { title: "SKU 编号", dataIndex: "skuId" },

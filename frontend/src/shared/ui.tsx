@@ -961,6 +961,7 @@ export function CommandModal({
   open: openProp,
   onOpenChange,
   onConflict,
+  width,
 }: {
   title: string;
   fields: Field[];
@@ -976,6 +977,7 @@ export function CommandModal({
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   onConflict?: () => void;
+  width?: number;
 }) {
   const formId = useId();
   const rowAction = useRowAction();
@@ -1014,7 +1016,7 @@ export function CommandModal({
         className={
           inWorkspace ? "command-modal workspace-command" : "command-modal"
         }
-        width={pairedFields ? 620 : undefined}
+        width={width ?? (pairedFields ? 620 : undefined)}
         afterClose={() => form.resetFields()}
         onCancel={closing.requestClose}
         keyboard={!command.busy}
