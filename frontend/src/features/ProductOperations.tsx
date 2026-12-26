@@ -297,6 +297,10 @@ export function ProductOperations({
                   tableId="sku"
                   toolbarActions={
                     <BatchCatalogAction
+                      key={JSON.stringify([
+                        store,
+                        batch.map((r) => [r.skuId, r.revision]),
+                      ])}
                       store={store}
                       rows={batch}
                       onDone={() => {

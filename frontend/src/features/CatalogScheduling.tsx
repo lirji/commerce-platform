@@ -8,6 +8,7 @@ import {
   Alert,
   Button,
   Card,
+  Form,
   Grid,
   Input,
   Space,
@@ -88,12 +89,12 @@ export function BatchCatalogAction({
   rows: JobSku[];
   onDone: () => void;
 }) {
-  const [prices, setPrices] = useState<Record<string, string>>({});
   return (
     <CommandModal
       title="创建批量计划"
       path="/operations/catalog-jobs"
       disabled={!rows.length}
+      initialValues={{ prices: rows.map((r) => r.unitPrice) }}
       fields={[
         { name: "name", label: "计划名称" },
         {
@@ -123,22 +124,21 @@ export function BatchCatalogAction({
         { name: "reason", label: "经营原因" },
       ]}
       build={(v) => ({
-        ...v,
+        name: v.name,
+        action: v.action,
+        reason: v.reason,
         storeId: store,
         runAt: v.runAt ? instant(v.runAt) : null,
         deadline: instant(v.deadline),
-        targets: rows.map((r) => ({
+        targets: rows.map((r, index) => ({
           skuId: r.skuId,
           expectedRevision: r.revision,
           ...(v.action === "PRICE"
-            ? { unitPrice: prices[r.skuId] ?? r.unitPrice }
+            ? { unitPrice: (v.prices as string[])[index] }
             : {}),
         })),
       })}
-      onDone={() => {
-        setPrices({});
-        onDone();
-      }}
+      onDone={onDone}
     >
       <Alert
         type="info"
@@ -167,14 +167,34 @@ export function BatchCatalogAction({
           { title: "当前价格（元）", dataIndex: "unitPrice", render: money },
           {
             title: "目标价格（元）",
-            render: (_, r) => (
-              <Input
-                aria-label={`${r.title}目标价格`}
-                value={prices[r.skuId] ?? r.unitPrice}
-                onChange={(e) =>
-                  setPrices({ ...prices, [r.skuId]: e.target.value })
+            render: (_, r, index) => (
+              <Form.Item
+                noStyle
+                shouldUpdate={(prev, next) => prev.action !== next.action}
+              >
+                {({ getFieldValue }) =>
+                  getFieldValue("action") === "PRICE" ? (
+                    <Form.Item
+                      name={["prices", index]}
+                      style={{ margin: 0 }}
+                      rules={[
+                        {
+                          required: true,
+                          whitespace: true,
+                          message: "请输入目标价格",
+                        },
+                      ]}
+                    >
+                      <Input
+                        aria-label={`${r.title}目标价格`}
+                        inputMode="decimal"
+                      />
+                    </Form.Item>
+                  ) : (
+                    <span>保持原价</span>
+                  )
                 }
-              />
+              </Form.Item>
             ),
           },
         ]}

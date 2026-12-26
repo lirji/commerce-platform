@@ -17,6 +17,23 @@ test("经营计划：固定版本调价、逐项回执和渠道价历史", async
   const sku = page.getByRole("row").filter({ hasText: "schedule-coffee" });
   await sku.getByRole("checkbox").check();
   await page.getByRole("button", { name: "创建批量计划", exact: true }).click();
+  const target = page.getByLabel("渠道经营咖啡目标价格", { exact: true });
+  const original = await target.inputValue();
+  await target.fill("22.78");
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /取\s*消/ })
+    .click();
+  await page.getByRole("button", { name: "继续编辑" }).click();
+  await expect(target).toHaveValue("22.78");
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: /取\s*消/ })
+    .click();
+  await page.getByRole("button", { name: "放弃修改" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.getByRole("button", { name: "创建批量计划", exact: true }).click();
+  await expect(target).toHaveValue(original);
   await page.getByLabel("计划名称", { exact: true }).fill("周末咖啡经营计划");
   await page.getByLabel("经营原因", { exact: true }).fill("周末经营调价");
   await page.getByLabel("渠道经营咖啡目标价格", { exact: true }).fill("27.00");
