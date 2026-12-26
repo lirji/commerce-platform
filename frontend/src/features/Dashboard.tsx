@@ -219,9 +219,12 @@ export function Dashboard({
           }))}
         />
       </div>
-      <div className="trend-summary">
+      <div className="trend-summary" aria-live="polite">
         <span>
-          成交优惠 <b>{money(sums.discountGranted)}</b>
+          趋势区间（UTC） <b>{visibleDays.length ? `${visibleDays[0].day} 至 ${visibleDays[visibleDays.length - 1].day}` : "暂无日数据"}</b>
+        </span>
+        <span>
+          交易窗口成交优惠 <b>{money(sums.discountGranted)}</b>
         </span>
       </div>
       {design !== "analytics" ? (
@@ -236,7 +239,7 @@ export function Dashboard({
         startAtLastActivity={design === "analytics"}
       />
       {design === "analytics" && comparison}
-      <Button type="link" onClick={() => setTable(table ? "" : "open")}>
+      <Button type="link" aria-expanded={table} onClick={() => setTable(table ? "" : "open")}>
         {table ? "收起每日数据" : "查看每日数据"}
       </Button>
       {table && (
@@ -419,7 +422,7 @@ export function Dashboard({
       <DesignPreviewBar {...preview} extra={embedded ? refresh : undefined} />
       <div className="dashboard-context">
         <dl className="dashboard-context-facts">
-          <div>
+          <div className="current-store">
             <dt>当前门店</dt>
             <dd>{storeLabel}</dd>
           </div>

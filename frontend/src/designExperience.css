@@ -286,3 +286,38 @@
     flex-wrap: wrap;
   }
 }
+
+.design-dashboard .dashboard-context-facts {
+  display: grid;
+  flex: 1 1 680px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 12px;
+}
+.dashboard-context-facts .current-store {
+  padding-inline-start: 12px;
+  border-inline-start: 3px solid var(--accent);
+}
+.design-dashboard .trend-card .trend-summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 16px;
+  padding-block: 10px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.design-dashboard .dashboard-metric-choice:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -5px;
+  border-radius: 10px;
+}
+@media (max-width: 600px) {
+  .design-dashboard .dashboard-context-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .design-dashboard .dashboard-context-facts dd { font-size: 12px; }
+}
+
+@media (min-width: 601px) and (max-width: 1199px) {
+  .design-dashboard .dashboard-context-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
